@@ -1,13 +1,16 @@
 'use client'
 
 import { Button } from '@storyboard/ui/components/button'
+import { cardClass } from '@storyboard/ui/components/card'
 import { Input } from '@storyboard/ui/components/input'
 import { Label } from '@storyboard/ui/components/label'
+import { cn } from '@storyboard/ui/cn'
 import { useMutation } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { nameOf } from '@/lib/people'
+import { UserAvatar } from '@/components/user-avatar'
+import { nameOf, type Person } from '@/lib/people'
 import { formatInZone } from '@/lib/time-zone'
 import { useTRPC } from '@/trpc/client'
 
@@ -15,12 +18,23 @@ type Coauthor = {
   id: string
   acceptedAt: Date | null
   invitedAt: Date
-  user: { id: string; username: string | null; displayName: string | null }
+  user: {
+    id: string
+    username: string | null
+    displayName: string | null
+    avatar?: { updatedAt: Date } | null
+  }
 }
 
+/**
+ * SRS 3.1, 3.2 — who writes this story, drawn as the StoryTools board draws
+ * it (phase 16): one card, the owner first, each co-author and invitation
+ * with their picture, and the invitation form at its foot.
+ */
 export function CoauthorManager({
   storyboardId,
   slug,
+  owner,
   viewerId,
   canInvite,
   max,
@@ -29,6 +43,8 @@ export function CoauthorManager({
 }: {
   storyboardId: string
   slug: string
+  /** The story's owner, listed first. */
+  owner: NonNullable<Person> & { id: string }
   viewerId: string
   canInvite: boolean
   max: number
@@ -59,58 +75,82 @@ export function CoauthorManager({
   const full = coauthors.length >= max
 
   return (
-    <div className="mt-8">
+    <div className={cn(cardClass, 'mt-8 max-w-[720px] p-5 sm:p-[22px]')}>
+      <ul aria-label="Who writes this story" className="divide-y divide-rule-soft">
+        <li className="flex items-center gap-3 py-3 first:pt-0">
+          <UserAvatar person={owner} size="md" className="size-10" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-ink">
+              {nameOf(owner)}
+              {owner.id === viewerId ? (
+                <span className="font-normal text-ink-faint"> (you)</span>
+              ) : null}
+            </span>
+            <span className="mt-0.5 block text-[12.5px] text-ink-faint">
+              {owner.username ? `@${owner.username} · ` : ''}owner
+            </span>
+          </span>
+        </li>
+        {coauthors.map((coauthor) => {
+          const self = coauthor.user.id === viewerId
+          return (
+            <li key={coauthor.id} className="flex items-center gap-3 py-3">
+              {coauthor.acceptedAt ? (
+                <UserAvatar person={coauthor.user} size="md" className="size-10" />
+              ) : (
+                // The board's mark for an invitation not yet answered.
+                <span
+                  aria-hidden
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-mist font-bold text-ink-soft"
+                >
+                  @
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold text-ink">
+                  {nameOf(coauthor.user)}
+                  {coauthor.user.username ? (
+                    <span className="font-normal text-ink-faint"> @{coauthor.user.username}</span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-[12.5px] text-ink-faint">
+                  {coauthor.acceptedAt
+                    ? `Co-author since ${formatInZone(coauthor.acceptedAt, 'long', timeZone)}`
+                    : 'Invited, and not yet answered'}
+                </span>
+              </span>
+              {self ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate({ invitationId: coauthor.id })}
+                >
+                  Leave this story
+                </Button>
+              ) : canInvite ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate({ invitationId: coauthor.id })}
+                >
+                  {coauthor.acceptedAt ? 'Remove' : 'Take the invitation back'}
+                </Button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
       {coauthors.length === 0 ? (
-        <p className="border border-rule bg-paper-sunk px-5 py-6 text-[14px] text-ink-soft">
+        <p className="border-t border-rule-soft pt-3 text-[14px] text-ink-soft">
           Nobody else writes this story yet.
         </p>
-      ) : (
-        <ul className="divide-y divide-rule border-y border-rule">
-          {coauthors.map((coauthor) => {
-            const self = coauthor.user.id === viewerId
-            return (
-              <li key={coauthor.id} className="flex items-baseline justify-between gap-4 py-3">
-                <span className="min-w-0">
-                  <span className="block text-[14.5px] text-ink">
-                    {nameOf(coauthor.user)}
-                    {coauthor.user.username ? (
-                      <span className="text-ink-faint"> @{coauthor.user.username}</span>
-                    ) : null}
-                  </span>
-                  <span className="mt-0.5 block text-[12.5px] text-ink-faint">
-                    {coauthor.acceptedAt
-                      ? `Co-author since ${formatInZone(coauthor.acceptedAt, 'long', timeZone)}`
-                      : 'Invited, and not yet answered'}
-                  </span>
-                </span>
-                {self ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate({ invitationId: coauthor.id })}
-                  >
-                    Leave this story
-                  </Button>
-                ) : canInvite ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate({ invitationId: coauthor.id })}
-                  >
-                    {coauthor.acceptedAt ? 'Remove' : 'Take the invitation back'}
-                  </Button>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      ) : null}
 
       {canInvite ? (
         <form
-          className="mt-8 space-y-2"
+          className="mt-5 space-y-2 border-t border-rule-soft pt-5"
           onSubmit={(event) => {
             event.preventDefault()
             if (username.trim()) invite.mutate({ storyboardId, username })
@@ -139,13 +179,13 @@ export function CoauthorManager({
       ) : null}
 
       {invite.error || remove.error ? (
-        <p role="alert" className="mt-3 text-[13px] text-crimson">
+        <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
           {(invite.error ?? remove.error)?.message}
         </p>
       ) : null}
 
-      <p className="mt-8 text-[13.5px]">
-        <a href={`/s/${slug}`} className="text-pencil hover:underline">
+      <p className="mt-5 text-[13.5px]">
+        <a href={`/s/${slug}`} className="text-cobalt hover:underline">
           Back to the story
         </a>
       </p>

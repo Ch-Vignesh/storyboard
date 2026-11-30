@@ -1,12 +1,33 @@
 'use client'
 
+import type { ExportFormat } from '@storyboard/export'
+import { cn } from '@storyboard/ui/cn'
+import { Button } from '@storyboard/ui/components/button'
 import { Select } from '@storyboard/ui/components/select'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 type Version = { id: string; name: string; isMain: boolean }
 type Chapter = { number: number; title: string }
-type Format = { format: string; label: string }
+type Format = { format: ExportFormat; label: string }
+
+/** Each format's mark on its card (the StoryTools board), in its colour. */
+/** What each file is for, under its name (the StoryTools board). */
+const USES: Record<ExportFormat, string> = {
+  docx: 'For an editor or an agent',
+  pdf: 'A manuscript page, ready to print',
+  epub: 'For an e-reader',
+  md: 'Plain text that keeps its shape',
+  fountain: 'For screenwriting software',
+}
+
+const BADGES: Record<ExportFormat, { text: string; tone: string }> = {
+  docx: { text: 'DOC', tone: 'bg-cobalt-wash text-cobalt-ink' },
+  pdf: { text: 'PDF', tone: 'bg-marigold-wash text-marigold-ink' },
+  epub: { text: 'EPUB', tone: 'bg-leaf-wash text-leaf-ink' },
+  md: { text: 'MD', tone: 'bg-mist text-ink-soft' },
+  fountain: { text: 'FTN', tone: 'bg-plum-wash text-plum-ink' },
+}
 
 /**
  * FR-14.2 (phase 14, item 8.8) — what to take out, then the format.
@@ -119,17 +140,31 @@ export function ExportChoices({
         </fieldset>
       ) : null}
 
-      <ul className="divide-y divide-rule border-y border-rule">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3.5">
         {formats.map(({ format, label }) => (
-          <li key={format} className="flex items-center justify-between gap-4 py-3">
-            <span className="text-[14.5px] text-ink">{label}</span>
-            <a
-              href={href(format)}
-              aria-label={`Download ${label}`}
-              className="shrink-0 text-[13.5px] text-pencil hover:underline"
+          <li
+            key={format}
+            className="flex flex-col rounded-card border border-rule bg-card p-5 shadow-card"
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'inline-flex size-11 items-center justify-center rounded-[12px] text-[12.5px] font-extrabold',
+                BADGES[format].tone,
+              )}
             >
-              Download
-            </a>
+              {BADGES[format].text}
+            </span>
+            <span className="mt-3 text-[15px] font-bold text-ink">{label}</span>
+            {/* The StoryTools board's line: what each one is for. */}
+            <span className="mt-1 mb-4 text-[13px] leading-snug text-ink-faint">
+              {USES[format]}
+            </span>
+            <Button asChild size="sm" className="mt-auto w-full">
+              <a href={href(format)} aria-label={`Download ${label}`}>
+                Download
+              </a>
+            </Button>
           </li>
         ))}
       </ul>

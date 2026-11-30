@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { signUpAndOnboard } from './helpers'
+import { sendFromComposer, signUpAndOnboard } from './helpers'
 
 /**
  * Phase 7's exit criterion, which is a stopwatch rather than a feature:
@@ -73,9 +73,7 @@ test('a stranger reads a stuck passage, signs up, and sends a suggestion', async
 
   await page.getByLabel(/a note to the author/i).fill('Let her tell him what he already knows.')
 
-  const send = page.getByRole('button', { name: /send this to the author/i })
-  await expect(send).toBeEnabled()
-  await send.click()
+  await sendFromComposer(page)
   // The suite shares one database, so an earlier run's suggestion may still be
   // on this request. What matters is that this one arrived.
   await expect(page.getByText(/waiting on the author/i).first()).toBeVisible({ timeout: 20_000 })

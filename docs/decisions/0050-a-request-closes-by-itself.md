@@ -51,3 +51,28 @@ least of all the author.
   ago, and never for one that is about to close without knowing it.
 - The seventeen notification types (FR-12.2) gain one: `REQUEST_AUTO_CLOSED`,
   batched hourly, with email that can be turned off like the rest.
+
+## Amended 2026-10-31: examples stay open
+
+Item 0.1 of `07-languages-and-redesign-plan.md`; the plan's default, not yet
+confirmed by the owner.
+
+Every open request in production on 2026-10-31 was a seeded one, and forty of
+them were opened on the same day, 2026-10-12, so all forty would have closed on
+the same night, 2026-11-12. The library is what a newcomer finds first, and it
+would have had nothing open in it. Re-seeding would not have helped: the
+seeder finds a request by its title and leaves a closed one alone.
+
+- A request on a seeded story (`Storyboard.isSeed`) never closes by itself.
+  The nightly job leaves it, and nobody is told anything about it.
+- So it promises no day: Browse's cards, Home's stuck passages, the request
+  page and Home's "the first closes on" all print a closing day only where
+  there is one (`closesByItselfOn` in `lib/schemas/help.ts`). Its Example
+  label is what marks it out instead.
+- Everything else stands. A seeded request still closes when its story is
+  finished, made private or deleted, and a real member's request closes after
+  thirty days as before. Whether and when the seeds go is D-14, still the
+  owner's to decide.
+- "Waiting longest" keeps its rule, the order they were opened in, so the
+  examples stay at the top of it, as they were before this decision. Each
+  card carries its Example label.

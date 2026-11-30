@@ -30,8 +30,12 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
 
   if (!scope) {
     return (
-      <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-16">
-        <h1 className="font-manuscript text-[30px] leading-tight font-medium text-ink">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto my-8 w-[calc(100%-2rem)] max-w-3xl rounded-card border border-rule bg-card px-5 py-8 shadow-card outline-none sm:my-12 sm:px-10 sm:py-12"
+      >
+        <h1 className="font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
           This link isn&rsquo;t valid
         </h1>
         <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
@@ -39,7 +43,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
           account&rsquo;s settings, once you are signed in.
         </p>
         <p className="mt-6 text-[13.5px]">
-          <Link href="/settings" className="text-pencil hover:underline">
+          <Link href="/settings" className="text-cobalt hover:underline">
             All email settings
           </Link>
         </p>
@@ -51,14 +55,20 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
 
   if (done) {
     return (
-      <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-16">
-        <h1 className="font-manuscript text-[30px] leading-tight font-medium text-ink">Done</h1>
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto my-8 w-[calc(100%-2rem)] max-w-3xl rounded-card border border-rule bg-card px-5 py-8 shadow-card outline-none sm:my-12 sm:px-10 sm:py-12"
+      >
+        <h1 className="font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+          Done
+        </h1>
         <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
           Email about {kinds} is off. Nothing else has changed: your notifications inside Draftboard
           continue, and so does every other kind of email you have not turned off.
         </p>
         <p className="mt-6 text-[13.5px]">
-          <Link href="/settings" className="text-pencil hover:underline">
+          <Link href="/settings" className="text-cobalt hover:underline">
             All email settings
           </Link>
         </p>
@@ -67,8 +77,12 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
   }
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="font-manuscript text-[30px] leading-tight font-medium text-ink">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto my-8 w-[calc(100%-2rem)] max-w-3xl rounded-card border border-rule bg-card px-5 py-8 shadow-card outline-none sm:my-12 sm:px-10 sm:py-12"
+    >
+      <h1 className="font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Stop email about {kinds}?
       </h1>
       <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
@@ -83,11 +97,11 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
         <input type="hidden" name="from" value="page" />
         <button
           type="submit"
-          className="rounded-md bg-pencil px-3.5 py-2 text-[13.5px] text-paper hover:opacity-90"
+          className="rounded-md bg-cobalt px-3.5 py-2 text-[13.5px] text-white hover:opacity-90"
         >
           Stop these emails
         </button>
-        <Link href="/settings" className="text-[13.5px] text-pencil hover:underline">
+        <Link href="/settings" className="text-[13.5px] text-cobalt hover:underline">
           All email settings
         </Link>
       </form>

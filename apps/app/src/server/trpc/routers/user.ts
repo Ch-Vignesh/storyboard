@@ -4,6 +4,7 @@ import { TRPCError } from '@trpc/server'
 import { USERNAME_TAKEN_MESSAGE, isRetiredUsername } from '@/server/retired-usernames'
 import { z } from 'zod'
 
+import { READING_THEME_ROWS, READING_THEMES, themeFrom } from '@/lib/reading'
 import { usernameSchema } from '@/lib/schemas/auth'
 import { READING_LINE_HEIGHT, READING_TYPE_SCALE } from '@/lib/schemas/constants'
 import { pinGenresSchema } from '@/lib/schemas/onboarding'
@@ -28,6 +29,26 @@ function nextOnboardingStep(user: {
   return null
 }
 
+/** NFR-5 and R-2 — the three reading settings an account keeps. */
+const READING_SELECT = {
+  readingTypeScale: true,
+  readingLineHeight: true,
+  readingTheme: true,
+} as const
+
+/** As the reader holds them (`lib/reading.ts`): the page by its lower-case name. */
+function readingOf(user: {
+  readingTypeScale: number
+  readingLineHeight: number
+  readingTheme: string
+}) {
+  return {
+    typeScale: user.readingTypeScale,
+    lineHeight: user.readingLineHeight,
+    theme: themeFrom(user.readingTheme),
+  }
+}
+
 export const userRouter = createTRPCRouter({
   me: protectedProcedure.query(({ ctx }) =>
     ctx.db.user.findUniqueOrThrow({
@@ -47,7 +68,18 @@ export const userRouter = createTRPCRouter({
     }),
   ),
 
-  /** Where to send a half-onboarded user. Null once they are done. */
+  /**
+   * Phase 16, item B.1 — who the member's sidebar says is signed in: the name
+   * they show and their picture's version, in one read, because the frame is
+   * drawn on every page.
+   */
+  frame: protectedProcedure.query(({ ctx }) =>
+    ctx.db.user.findUniqueOrThrow({
+      where: { id: ctx.session.user.id },
+      select: { username: true, displayName: true, avatar: { select: { updatedAt: true } } },
+    }),
+  ),
+
   /** Item 3.13 — the viewer's own picture, `{ updatedAt }` or nothing, for the header. */
   avatar: protectedProcedure.query(({ ctx }) =>
     ctx.db.userAvatar.findUnique({
@@ -56,6 +88,7 @@ export const userRouter = createTRPCRouter({
     }),
   ),
 
+  /** Where to send a half-onboarded user. Null once they are done. */
   onboardingStep: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.db.user.findUniqueOrThrow({
       where: { id: ctx.session.user.id },
@@ -190,14 +223,15 @@ export const userRouter = createTRPCRouter({
 
   /**
    * NFR-5 — reading comfort, persisted per user so it follows them between
-   * devices rather than living in one browser (decision 0009).
+   * devices rather than living in one browser (decision 0009). Phase 16, item
+   * C.6 adds the page they read on (R-2, decision 0054).
    */
   readingPreferences: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.db.user.findUniqueOrThrow({
       where: { id: ctx.session.user.id },
-      select: { readingTypeScale: true, readingLineHeight: true },
+      select: READING_SELECT,
     })
-    return user
+    return readingOf(user)
   }),
 
   setReadingPreferences: activeProcedure
@@ -215,18 +249,21 @@ export const userRouter = createTRPCRouter({
           .min(READING_LINE_HEIGHT.min)
           .max(READING_LINE_HEIGHT.max)
           .optional(),
+        theme: z.enum(READING_THEMES).optional(),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.db.user.update({
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.db.user.update({
         where: { id: ctx.session.user.id },
         data: {
           ...(input.typeScale === undefined ? {} : { readingTypeScale: input.typeScale }),
           ...(input.lineHeight === undefined ? {} : { readingLineHeight: input.lineHeight }),
+          ...(input.theme === undefined ? {} : { readingTheme: READING_THEME_ROWS[input.theme] }),
         },
-        select: { readingTypeScale: true, readingLineHeight: true },
-      }),
-    ),
+        select: READING_SELECT,
+      })
+      return readingOf(user)
+    }),
 
   /** The user's pinned genres, in their ranked order. */
   pinnedGenres: protectedProcedure.query(({ ctx }) =>

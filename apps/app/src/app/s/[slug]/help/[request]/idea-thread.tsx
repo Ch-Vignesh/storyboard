@@ -1,7 +1,11 @@
 'use client'
 
 import { Button } from '@storyboard/ui/components/button'
+import { cardClass } from '@storyboard/ui/components/card'
+import { Chip } from '@storyboard/ui/components/chip'
+import { EmptyState } from '@storyboard/ui/components/empty-state'
 import { Textarea } from '@storyboard/ui/components/textarea'
+import { cn } from '@storyboard/ui/cn'
 import { useMutation } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -34,13 +38,19 @@ type Idea = {
   deletedAt: Date | null
   /** Whether this reader may still change it: the server judges the window. */
   canChange: boolean
-  author: { id: string; username: string | null; displayName: string | null }
+  author: {
+    id: string
+    username: string | null
+    displayName: string | null
+    avatar?: { updatedAt: Date | string } | null
+  }
 }
 
 /**
  * FR-6.9 — ideas for an `unblock` request. Threaded one level deep so the
  * author can reply, never merged, and one may be marked as having helped
- * (OD-5, decision 0010).
+ * (OD-5, decision 0010). Drawn as the Request board's cards (phase 16, item
+ * C.7).
  */
 export function IdeaThread({
   requestId,
@@ -160,13 +170,13 @@ export function IdeaThread({
         />
         <p
           role="status"
-          className={ok ? 'text-[12.5px] text-ink-faint' : 'text-[12.5px] text-ochre'}
+          className={ok ? 'text-[12.5px] text-ink-faint' : 'text-[12.5px] text-marigold-ink'}
         >
           <span className="tabular-nums">{count}</span> words ({range.min} to {range.max})
           {shortfall(count, range)}
         </p>
         {edit.isError ? (
-          <p role="alert" className="text-[13px] text-crimson">
+          <p role="alert" className="text-[13px] text-vermilion-ink">
             {edit.error.message}
           </p>
         ) : null}
@@ -190,7 +200,7 @@ export function IdeaThread({
       {canChange(idea) && editing !== idea.id ? (
         <button
           type="button"
-          className="text-[12.5px] text-pencil hover:underline"
+          className="text-[12.5px] text-cobalt hover:underline"
           onClick={() => {
             setEditBody(idea.body)
             setEditing(idea.id)
@@ -218,63 +228,66 @@ export function IdeaThread({
   const canSend = words >= IDEA_WORDS.min && words <= IDEA_WORDS.max && !post.isPending
 
   return (
-    <section className="mt-10">
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
-        Ideas ({roots.length})
-      </h2>
+    <section className="mt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="text-[20px] font-bold text-ink">Ideas ({roots.length})</h2>
+        <p className="text-[13px] text-ink-faint">One can be marked as the one that helped</p>
+      </div>
 
       {roots.length === 0 ? (
-        <p className="mt-4 border border-rule bg-paper-sunk px-5 py-8 text-center text-[14px] text-ink-soft">
+        <EmptyState className="mt-3.5">
           Nothing yet. That is a normal state, not a failure.
-        </p>
+        </EmptyState>
       ) : (
-        <ul className="mt-4 space-y-5">
+        <ul className="mt-3.5 grid gap-3">
           {roots.map((idea) => (
             <li
               key={idea.id}
               // Where "someone replied to your idea" leads (item 1.9).
               id={`idea-${idea.id}`}
-              className={
-                idea.markedHelpful
-                  ? 'border-l-2 border-moss bg-moss-wash/40 py-3 pl-4'
-                  : 'border-l-2 border-rule py-3 pl-4'
-              }
+              className={cn(
+                cardClass,
+                'scroll-mt-24 px-4 py-4 sm:px-[18px]',
+                idea.markedHelpful && 'border-marigold-edge',
+              )}
             >
-              <p className="text-[13px] text-ink-faint">
-                <UserAvatar person={idea.author} size="sm" className="mr-1.5 align-middle" />
-                {idea.author.displayName ?? idea.author.username ?? 'someone'}
-                {when(idea)}
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-faint">
+                <UserAvatar person={idea.author} size="md" />
+                <b className="text-[15px] font-bold text-ink">
+                  {idea.author.displayName ?? idea.author.username ?? 'someone'}
+                </b>
+                <span>{when(idea)}</span>
                 {idea.markedHelpful ? (
-                  <span className="ml-2 border border-moss/40 bg-moss-wash px-1.5 py-0.5 text-[11px] text-moss">
+                  <Chip tone="marigold" size="sm">
                     this helped
-                  </span>
+                  </Chip>
                 ) : null}
               </p>
               {editing === idea.id ? (
                 editForm(idea)
               ) : idea.deletedAt ? (
-                <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-faint italic">
+                <p className="mt-2.5 max-w-measure text-[14.5px] leading-relaxed text-ink-faint italic">
                   Removed by its writer.
                 </p>
               ) : (
                 <p
                   className={
                     idea.redacted
-                      ? 'mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-faint italic'
-                      : 'mt-2 max-w-measure text-[14.5px] leading-relaxed whitespace-pre-line text-ink'
+                      ? 'mt-2.5 max-w-measure text-[14.5px] leading-relaxed text-ink-faint italic'
+                      : 'mt-2.5 max-w-measure text-[14.5px] leading-relaxed whitespace-pre-line text-ink-soft'
                   }
                 >
                   {idea.body}
                 </p>
               )}
               {idea.hidden && !idea.redacted ? (
-                <p className="mt-1 text-[12.5px] text-crimson">
+                <p className="mt-1 text-[12.5px] text-vermilion-ink">
                   Hidden after a report: it reads as removed to everyone but its writer and the
                   moderators.
                 </p>
               ) : null}
 
-              <div className="mt-2 flex items-center gap-3">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
                 {/* OD-5 / decision 0010 — one per request. */}
                 {canDecide &&
                 !idea.hidden &&
@@ -294,7 +307,7 @@ export function IdeaThread({
                 {canPost && replies.ok ? (
                   <button
                     type="button"
-                    className="text-[12.5px] text-pencil hover:underline"
+                    className="text-[12.5px] text-cobalt hover:underline"
                     onClick={() => setReplyTo(replyTo === idea.id ? null : idea.id)}
                   >
                     Reply
@@ -308,11 +321,13 @@ export function IdeaThread({
               </div>
 
               {repliesOf(idea.id).length > 0 ? (
-                <ul className="mt-3 space-y-3 border-l border-rule pl-4">
+                <ul className="mt-3.5 space-y-3 border-l-2 border-rule pl-4">
                   {repliesOf(idea.id).map((reply) => (
                     <li key={reply.id}>
                       <p className="text-[12.5px] text-ink-faint">
-                        {reply.author.displayName ?? reply.author.username ?? 'someone'}
+                        <b className="font-semibold text-ink">
+                          {reply.author.displayName ?? reply.author.username ?? 'someone'}
+                        </b>
                         {when(reply)}
                       </p>
                       {editing === reply.id ? (
@@ -351,7 +366,7 @@ export function IdeaThread({
                     role="status"
                     className={
                       countWords(replyBody) > IDEA_REPLY_WORDS.max
-                        ? 'text-[12.5px] text-ochre'
+                        ? 'text-[12.5px] text-marigold-ink'
                         : 'text-[12.5px] text-ink-faint'
                     }
                   >
@@ -380,13 +395,13 @@ export function IdeaThread({
 
       {canPost && openings.ok ? (
         <form
-          className="mt-8 space-y-2"
+          className={cn(cardClass, 'mt-4 space-y-2.5 px-4 py-5 sm:px-[22px]')}
           onSubmit={(event) => {
             event.preventDefault()
             if (canSend) post.mutate({ requestId, body: body.trim() })
           }}
         >
-          <label htmlFor="idea" className="text-[13.5px] font-medium text-ink">
+          <label htmlFor="idea" className="block text-[15px] font-bold text-ink">
             Add an idea
           </label>
           <Textarea
@@ -400,7 +415,7 @@ export function IdeaThread({
             role="status"
             className={
               words > 0 && (words < IDEA_WORDS.min || words > IDEA_WORDS.max)
-                ? 'text-[12.5px] text-ochre'
+                ? 'text-[12.5px] text-marigold-ink'
                 : 'text-[12.5px] text-ink-faint'
             }
           >
@@ -408,7 +423,7 @@ export function IdeaThread({
             {IDEA_WORDS.max}){words > 0 ? shortfall(words, IDEA_WORDS) : ''}
           </p>
           {post.isError ? (
-            <p role="alert" className="text-[13px] text-crimson">
+            <p role="alert" className="text-[13px] text-vermilion-ink">
               {post.error.message}
             </p>
           ) : null}
@@ -424,7 +439,7 @@ export function IdeaThread({
         <p className="mt-6 text-[13.5px] text-ink-soft">
           <Link
             href={`/signin?next=/s/${slug}/help/${requestPublicId}`}
-            className="text-pencil hover:underline"
+            className="text-cobalt hover:underline"
           >
             Sign in
           </Link>{' '}
@@ -450,13 +465,13 @@ export function IdeaThread({
         </p>
       </ConfirmDialog>
       {remove.isError ? (
-        <p role="alert" className="mt-3 text-[13px] text-crimson">
+        <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
           {remove.error.message}
         </p>
       ) : null}
 
       {markHelpful.isError ? (
-        <p role="alert" className="mt-3 text-[13px] text-crimson">
+        <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
           {markHelpful.error.message}
         </p>
       ) : null}

@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '@storyboard/ui/cn'
+
 import { PASSWORD_RULES } from '@/lib/schemas/auth'
 
 /**
@@ -9,12 +11,27 @@ import { PASSWORD_RULES } from '@/lib/schemas/auth'
  */
 export function PasswordRules({ value, id }: { value: string; id: string }) {
   return (
-    <ul id={id} aria-live="polite" className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+    <ul
+      id={id}
+      aria-live="polite"
+      className="mt-3 grid grid-cols-1 gap-x-3 gap-y-2 text-[13.5px] min-[400px]:grid-cols-2"
+    >
       {PASSWORD_RULES.map((rule) => {
         const met = rule.met(value)
         return (
-          <li key={rule.key} className={met ? 'text-moss' : 'text-ink-faint'}>
-            <span aria-hidden>{met ? '✓' : '○'} </span>
+          <li
+            key={rule.key}
+            className={cn('flex items-center gap-2', met ? 'text-leaf-ink' : 'text-ink-faint')}
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white',
+                met ? 'bg-leaf' : 'bg-track',
+              )}
+            >
+              {met ? '✓' : null}
+            </span>
             {rule.label}
             <span className="sr-only">{met ? ', done' : ', still needed'}</span>
           </li>

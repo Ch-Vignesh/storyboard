@@ -19,6 +19,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Button } from '@storyboard/ui/components/button'
+import { Chip } from '@storyboard/ui/components/chip'
 import { Input } from '@storyboard/ui/components/input'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from '@/components/link'
@@ -26,6 +27,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Icon } from '@/components/icons'
 import { requestsSentence } from '@/lib/impact-words'
 import { SOFT_DELETE_GRACE_DAYS, TITLE_MAX_CHARS } from '@/lib/schemas/constants'
 import type { Person } from '@/lib/people'
@@ -50,12 +52,15 @@ export function ContentsEditor({
   versionId,
   versionQuery,
   chapters: initialChapters,
+  openSectionIds = [],
 }: {
   slug: string
   versionId: string
   /** `?version=…` while rearranging an alternate, so links out stay in it; else empty. */
   versionQuery: string
   chapters: Chapter[]
+  /** Sections with a request open on them, chipped as the StoryTools board chips them. */
+  openSectionIds?: string[]
 }) {
   const trpc = useTRPC()
   const router = useRouter()
@@ -244,12 +249,15 @@ export function ContentsEditor({
         <Consequences kind={pending?.kind ?? 'section'} impact={impact} />
       </ConfirmDialog>
       {error ? (
-        <p role="alert" className="mb-4 text-[13px] text-crimson">
+        <p role="alert" className="mb-4 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : null}
 
       <DndContext
+        // A fixed id: the one dnd-kit makes up differs between the server's
+        // render and the browser's, and the page failed to hydrate cleanly.
+        id="contents-chapters"
         sensors={sensors}
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis, restrictToParentElement]}
@@ -259,7 +267,10 @@ export function ContentsEditor({
           items={chapters.map((chapter) => chapter.id)}
           strategy={verticalListSortingStrategy}
         >
-          <ul className="space-y-6">
+          {/* Phase 16, item C.13 — the StoryTools board: one card, each
+              chapter a bold row with its words and "Add a section", its
+              sections set in under it. */}
+          <ul className="divide-y divide-rule-soft rounded-card border border-rule bg-card p-1.5 shadow-card sm:p-2">
             {chapters.map((chapter, chapterIndex) => (
               <SortableRow
                 key={chapter.id}
@@ -267,13 +278,22 @@ export function ContentsEditor({
                 label={`Move chapter ‘${chapter.title}’`}
               >
                 {(handle) => (
-                  <div className="border border-rule bg-paper">
-                    <div className="flex items-center gap-2 border-b border-rule px-3 py-2.5">
+                  <div className="px-1 pt-1 pb-3 sm:px-2 sm:pt-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 py-1.5 sm:px-2">
                       {handle}
+                      {/* The StoryTools board numbers the chapters, as the reader counts them. */}
+                      <span
+                        aria-hidden
+                        className="shrink-0 pl-1 text-[15px] font-bold text-ink-faint tabular-nums"
+                      >
+                        {chapterIndex + 1}.
+                      </span>
+                      {/* A real width before the buttons: with none, a phone
+                          squeezed the name to nothing rather than wrap them. */}
                       <Input
                         aria-label={`Chapter ${chapterIndex + 1} name`}
                         defaultValue={chapter.title}
-                        className="h-8 border-transparent font-manuscript text-[17px] hover:border-rule"
+                        className="h-9 min-w-0 flex-[1_1_12rem] border-transparent bg-transparent text-[15px] font-bold hover:border-rule"
                         onBlur={(event) => {
                           const title = event.target.value.trim()
                           if (title && title !== chapter.title) {
@@ -281,6 +301,17 @@ export function ContentsEditor({
                           }
                         }}
                       />
+                      <span className="shrink-0 text-[13px] text-ink-soft tabular-nums">
+                        {wordsIn(chapter.sections)}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={createSection.isPending}
+                        onClick={() => createSection.mutate({ chapterId: chapter.id })}
+                      >
+                        Add a section
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -297,6 +328,7 @@ export function ContentsEditor({
                     </div>
 
                     <DndContext
+                      id={`contents-sections-${chapter.id}`}
                       sensors={sensors}
                       collisionDetection={closestCenter}
                       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
@@ -306,7 +338,7 @@ export function ContentsEditor({
                         items={chapter.sections.map((section) => section.id)}
                         strategy={verticalListSortingStrategy}
                       >
-                        <ul className="divide-y divide-rule">
+                        <ul className="sm:ml-[34px]">
                           {chapter.sections.map((section, sectionIndex) => (
                             <SortableRow
                               key={section.id}
@@ -315,7 +347,7 @@ export function ContentsEditor({
                             >
                               {(sectionHandle) => (
                                 <>
-                                  <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] px-1 py-1 hover:bg-mist/60 sm:px-2">
                                     {sectionHandle}
                                     {/* FR-2.3 — sections are named here, as
                                       chapters are. `section.rename` had no
@@ -324,7 +356,7 @@ export function ContentsEditor({
                                       aria-label={`Chapter ${chapterIndex + 1}, section ${sectionIndex + 1} name`}
                                       defaultValue={section.title ?? ''}
                                       placeholder={`Section ${sectionIndex + 1}`}
-                                      className="h-8 min-w-0 flex-1 border-transparent text-[13.5px] hover:border-rule"
+                                      className="h-9 min-w-0 flex-[1_1_10rem] border-transparent bg-transparent text-[14.5px] hover:border-rule"
                                       onBlur={(event) => {
                                         const title = event.target.value.trim()
                                         if (title !== (section.title ?? '')) {
@@ -332,15 +364,21 @@ export function ContentsEditor({
                                         }
                                       }}
                                     />
-                                    <Link
-                                      href={`/s/${slug}/c/${chapterIndex + 1}/${sectionIndex + 1}/edit${versionQuery}`}
-                                      className="shrink-0 text-[12.5px] text-pencil hover:underline"
-                                    >
-                                      Write
-                                    </Link>
-                                    <span className="shrink-0 text-[12px] text-ink-faint tabular-nums">
-                                      {section.wordCount.toLocaleString('en-GB')}
+                                    <span className="shrink-0 text-[12.5px] text-ink-faint tabular-nums">
+                                      {wordsIn([section])}
                                     </span>
+                                    {openSectionIds.includes(section.id) ? (
+                                      <Chip tone="marigold" size="sm">
+                                        open for help
+                                      </Chip>
+                                    ) : null}
+                                    <Button asChild size="sm" variant="secondary">
+                                      <Link
+                                        href={`/s/${slug}/c/${chapterIndex + 1}/${sectionIndex + 1}/edit${versionQuery}`}
+                                      >
+                                        Write
+                                      </Link>
+                                    </Button>
                                     {/* FR-2.4 — never called "merge" in the interface. */}
                                     {sectionIndex > 0 ? (
                                       <Button
@@ -428,17 +466,6 @@ export function ContentsEditor({
                         </ul>
                       </SortableContext>
                     </DndContext>
-
-                    <div className="border-t border-rule px-3 py-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={createSection.isPending}
-                        onClick={() => createSection.mutate({ chapterId: chapter.id })}
-                      >
-                        Add a section
-                      </Button>
-                    </div>
                   </div>
                 )}
               </SortableRow>
@@ -448,7 +475,7 @@ export function ContentsEditor({
       </DndContext>
 
       <form
-        className="mt-8 flex gap-2"
+        className="mt-4 flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault()
           const title = newChapterTitle.trim()
@@ -461,8 +488,10 @@ export function ContentsEditor({
           maxLength={TITLE_MAX_CHARS}
           value={newChapterTitle}
           onChange={(event) => setNewChapterTitle(event.target.value)}
+          className="min-w-0 flex-[1_1_14rem]"
         />
         <Button type="submit" disabled={!newChapterTitle.trim() || createChapter.isPending}>
+          <Icon name="plus" />
           Add a chapter
         </Button>
       </form>
@@ -499,7 +528,7 @@ function MoveForm({
   const places = others.length + 1
   return (
     <form
-      className="flex flex-wrap items-end gap-3 border-t border-rule/70 bg-paper-sunk px-3 py-2.5 text-[13px]"
+      className="mx-1 mt-1 mb-2 flex flex-wrap items-end gap-3 rounded-[12px] bg-mist px-3 py-2.5 text-[13px] sm:mx-2"
       onSubmit={(event) => {
         event.preventDefault()
         onMove()
@@ -511,7 +540,7 @@ function MoveForm({
         </label>
         <select
           id={`${id}-chapter`}
-          className="h-8 rounded-control border border-rule bg-paper px-2"
+          className="h-9 rounded-control border border-rule bg-card px-2"
           value={moving.toChapterId}
           onChange={(event) => {
             const next = chapters.find((chapter) => chapter.id === event.target.value)
@@ -534,7 +563,7 @@ function MoveForm({
         </label>
         <select
           id={`${id}-place`}
-          className="h-8 rounded-control border border-rule bg-paper px-2"
+          className="h-9 rounded-control border border-rule bg-card px-2"
           value={Math.min(moving.position, places - 1)}
           onChange={(event) => onChange({ ...moving, position: Number(event.target.value) })}
         >
@@ -559,7 +588,12 @@ function MoveForm({
   )
 }
 
-/** One draggable row, with a handle that is reachable from the keyboard (NFR-4). */
+/** "3,920 words": what a chapter's sections hold, or one section's. */
+function wordsIn(sections: Section[]): string {
+  const words = sections.reduce((sum, section) => sum + section.wordCount, 0)
+  return `${words.toLocaleString('en-GB')} ${words === 1 ? 'word' : 'words'}`
+}
+
 /** The dialog's plain words about what a removal or a join does (item 5.2). */
 function Consequences({
   kind,
@@ -591,6 +625,7 @@ function Consequences({
   )
 }
 
+/** One draggable row, with a handle that is reachable from the keyboard (NFR-4). */
 function SortableRow({
   id,
   label,
@@ -610,7 +645,7 @@ function SortableRow({
       type="button"
       aria-label={label}
       title={label}
-      className="shrink-0 cursor-grab px-1 text-ink-faint hover:text-ink active:cursor-grabbing"
+      className="inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-[8px] text-ink-faint hover:bg-mist hover:text-ink active:cursor-grabbing"
       {...attributes}
       {...listeners}
     >

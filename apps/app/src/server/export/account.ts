@@ -57,6 +57,7 @@ export async function assembleAccountExport(
           showPassedWork: true,
           readingTypeScale: true,
           readingLineHeight: true,
+          readingTheme: true,
           defaultVisibility: true,
           googleLinkedAt: true,
         },
@@ -165,6 +166,8 @@ export async function assembleAccountExport(
         showPassedWork: user.showPassedWork,
         readingTypeScale: user.readingTypeScale,
         readingLineHeight: user.readingLineHeight,
+        // Phase 16, item C.6 — the page they read on (R-2).
+        readingTheme: user.readingTheme,
         defaultVisibility: user.defaultVisibility,
         // Only the types you changed; absence means the default, which is on.
         emailOff: notifications.filter((pref) => !pref.email).map((pref) => pref.type),

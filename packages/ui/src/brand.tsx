@@ -1,12 +1,12 @@
 /**
- * Phase 14, items 9.6 and 9.7 — the mark, and the colours it is drawn in, for
- * the places the stylesheet does not reach: an icon or a link preview drawn by
- * `next/og` on the server, and a web app manifest. Both apps draw from here, so
- * a tab, a home screen and a shared link all show the same sheet of paper.
+ * The mark, and the colours it is drawn in, for the places the stylesheet does
+ * not reach: an icon or a link preview drawn by `next/og` on the server, and a
+ * web app manifest (phase 14, items 9.6 and 9.7). Both apps draw from here, so
+ * a tab, a home screen and a shared link all show the same mark.
  *
- * The mark is a copy-editor's caret, which means *insert here*: the whole
- * product in one stroke, and the first of the marketing page's marks. Blue
- * pencil on paper, under a line of writing with a gap in it.
+ * The mark is Inkwell's (decision 0054): a pencil, mid-stroke, in a rounded
+ * square of ink. On the ink frame itself the square turns marigold and the
+ * pencil ink, so the mark never disappears into the ground it stands on.
  */
 
 /**
@@ -14,28 +14,34 @@
  * a colour, not a CSS variable. `brand.test.ts` holds each one to the theme.
  */
 export const PALETTE = {
-  paper: '#fbfbf9',
-  paperSunk: '#f2f2ee',
-  ink: '#11202b',
-  inkSoft: '#55636d',
-  inkFaint: '#6b757d',
-  rule: '#dfe0da',
-  pencil: '#2b5ca8',
-  ochre: '#a8571b',
+  ink: '#161a33',
+  inkSoft: '#4a5072',
+  inkFaint: '#5e6488',
+  desk: '#f3f4f8',
+  paper: '#fffefb',
+  rule: '#e3e5ee',
+  cobalt: '#2a4bd7',
+  marigold: '#f2a22c',
+  frameSoft: '#c9cce0',
 } as const
 
 /**
- * The mark's drawing, in a 32-unit square. The static `icon.svg` of each app
- * carries these same paths (the application's icon test checks its own), and
- * `Mark` draws them for the generated icons.
+ * The mark's drawing. The square is 32 units with a 9-unit corner; the pencil
+ * is drawn in its own 24-unit box, `PENCIL_TRANSFORM` puts it in the middle.
+ * The static `icon.svg` of each app carries these same values (the
+ * application's icon test checks its own), and `Mark` draws them for the
+ * generated icons.
  */
 export const MARK = {
   viewBox: '0 0 32 32',
-  /** The line of writing: two words, and the gap the caret points into. */
-  line: 'M4.5 10h9.5M18 10h9.5',
-  /** The caret, drawn by hand rather than ruled: the sides bow a little. */
-  caret: 'M7.5 26.5C10.3 22 13.2 17.4 16 12.5c2.8 4.9 5.7 9.5 8.5 14',
+  radius: 9,
+  /** The pencil's body, from the point to the end. */
+  pencil: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z',
+  /** The line where the wood meets the ferrule. */
+  ferrule: 'M13.5 6.5l4 4',
 } as const
+
+export const PENCIL_TRANSFORM = 'translate(7 7.5) scale(0.75)'
 
 /** The apple-touch-icon's side: what iOS asks for, and scales down from. */
 export const APPLE_ICON_SIZE = 180
@@ -44,102 +50,100 @@ export const APPLE_ICON_SIZE = 180
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 } as const
 
 /**
- * The mark on its paper, at `size` pixels a side. Paths only: no type to load.
- * `onPaper={false}` leaves the sheet out, for a mark drawn on a page that is
- * paper already.
+ * The mark at `size` pixels a side. Paths only: no type to load. `onInk` draws
+ * the frame's version, a marigold square with an ink pencil. `square={false}`
+ * leaves the corners square, for iOS, which rounds a home-screen icon itself.
  */
-export function Mark({ size, onPaper = true }: { size: number; onPaper?: boolean }) {
+export function Mark({
+  size,
+  onInk = false,
+  square = false,
+}: {
+  size: number
+  onInk?: boolean
+  square?: boolean
+}) {
+  const ground = onInk ? PALETTE.marigold : PALETTE.ink
+  const stroke = onInk ? PALETTE.ink : PALETTE.marigold
   return (
     <svg width={size} height={size} viewBox={MARK.viewBox} xmlns="http://www.w3.org/2000/svg">
-      {onPaper ? <rect width="32" height="32" fill={PALETTE.paper} /> : null}
-      <path
-        d={MARK.line}
+      <rect width="32" height="32" rx={square ? 0 : MARK.radius} fill={ground} />
+      <g
+        transform={PENCIL_TRANSFORM}
         fill="none"
-        stroke={PALETTE.inkFaint}
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d={MARK.caret}
-        fill="none"
-        stroke={PALETTE.pencil}
-        strokeWidth="3.2"
+        stroke={stroke}
+        strokeWidth="2.6"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
+      >
+        <path d={MARK.pencil} />
+        <path d={MARK.ferrule} />
+      </g>
     </svg>
   )
 }
 
 /**
- * The default link preview: a ruled sheet with the ochre margin rule every
- * exercise book has, the mark, the name and what it is for. Laid out for
- * `next/og`, which reads flexbox and inline styles and nothing else, and
- * written in its built-in face: the product's own faces ship as WOFF2, which
- * it cannot read.
+ * The default link preview: the ink frame, a marigold mark, the name and what
+ * it is for, with a large pilcrow set back in the corner as the prototype's
+ * hero bands have. Laid out for `next/og`, which reads flexbox and inline
+ * styles and nothing else, and written in its built-in face: the product's
+ * own faces ship as WOFF2, which it cannot read.
  */
 export function ShareCard({ line }: { line: string }) {
-  const { width, height } = SHARE_IMAGE_SIZE
-  const ruled = Array.from({ length: Math.floor(height / 42) }, (_, index) => 42 * (index + 1))
-
   return (
     <div
       style={{
         position: 'relative',
         display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
         width: '100%',
         height: '100%',
-        backgroundColor: PALETTE.paper,
+        paddingLeft: 120,
+        paddingRight: 120,
+        backgroundColor: PALETTE.ink,
       }}
     >
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${String(width)} ${String(height)}`}
-        style={{ position: 'absolute', top: 0, left: 0 }}
-      >
-        {ruled.map((y) => (
-          <path key={y} d={`M0 ${String(y)}H${String(width)}`} stroke={PALETTE.rule} />
-        ))}
-        <path d={`M132 0V${String(height)}`} stroke={PALETTE.ochre} strokeOpacity="0.35" />
-      </svg>
       <div
         style={{
-          position: 'relative',
+          position: 'absolute',
+          right: 60,
+          top: -150,
           display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          paddingLeft: 192,
-          paddingRight: 96,
-          width: '100%',
-          height: '100%',
+          fontSize: 640,
+          lineHeight: 1,
+          color: PALETTE.marigold,
+          opacity: 0.08,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <Mark size={112} onPaper={false} />
-          <div
-            style={{
-              display: 'flex',
-              marginLeft: 36,
-              fontSize: 76,
-              color: PALETTE.ink,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Draftboard
-          </div>
-        </div>
+        ¶
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center' }}>
+        <Mark size={120} onInk />
         <div
           style={{
             display: 'flex',
-            marginTop: 48,
-            fontSize: 44,
-            lineHeight: 1.3,
-            color: PALETTE.inkSoft,
+            marginLeft: 40,
+            fontSize: 84,
+            color: '#ffffff',
+            letterSpacing: '-0.02em',
           }}
         >
-          {line}
+          Draftboard
         </div>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          marginTop: 52,
+          maxWidth: 900,
+          fontSize: 44,
+          lineHeight: 1.3,
+          color: PALETTE.frameSoft,
+        }}
+      >
+        {line}
       </div>
     </div>
   )

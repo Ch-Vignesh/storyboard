@@ -12,7 +12,13 @@ import {
   visibleStoryboardsWhere,
 } from '@/lib/authz/guard'
 import { mainDraftOwnShare } from '@/server/own-share'
-import { DAILY_LIMITS, SOFT_DELETE_GRACE_DAYS, STORY_BROWSE_PAGE } from '@/lib/schemas/constants'
+import { mainDraftPlaces } from '@/server/places'
+import {
+  DAILY_LIMITS,
+  SIDEBAR_STORIES,
+  SOFT_DELETE_GRACE_DAYS,
+  STORY_BROWSE_PAGE,
+} from '@/lib/schemas/constants'
 import { STORY_NOT_FOUND } from '@/lib/authz'
 import { DAY_MS, enforce, key, whenToRetry } from '@/server/limits'
 import {
@@ -183,7 +189,16 @@ export const storyboardRouter = createTRPCRouter({
           hiddenAt: true,
           hiddenReason: true,
           createdAt: true,
-          owner: { select: { id: true, username: true, displayName: true, avatarUrl: true } },
+          // The picture for Co-authors' owner row (phase 16, the StoryTools board).
+          owner: {
+            select: {
+              id: true,
+              username: true,
+              displayName: true,
+              avatarUrl: true,
+              avatar: { select: { updatedAt: true } },
+            },
+          },
           genres: { select: { genre: { select: { id: true, slug: true, name: true } } } },
           collaborators: {
             where: { acceptedAt: { not: null } },
@@ -368,6 +383,8 @@ export const storyboardRouter = createTRPCRouter({
         updatedAt: true,
         lastWrittenAt: true,
         genres: { select: { genre: { select: { id: true, name: true } } } },
+        // Phase 16, item C.4 — "3 open for help" on the story's card on Home.
+        _count: { select: { requests: { where: { state: { in: ['OPEN', 'ANSWERED'] } } } } },
         versions: {
           where: { isMain: true },
           select: {
@@ -397,6 +414,7 @@ export const storyboardRouter = createTRPCRouter({
       lastWrittenAt: row.lastWrittenAt,
       role: row.ownerId === userId ? ('owner' as const) : ('coauthor' as const),
       genres: row.genres.map((entry) => entry.genre),
+      openRequests: row._count.requests,
       wordCount:
         row.versions[0]?.chapters.reduce(
           (total, chapter) =>
@@ -405,6 +423,57 @@ export const storyboardRouter = createTRPCRouter({
         ) ?? 0,
     }))
   }),
+
+  /**
+   * Phase 16, item B.1 — "Your stories" in the member's sidebar: the ones they
+   * write, most recently written first, as `listMine` orders them, and
+   * whether there are more. The sidebar is drawn on every page, so this reads
+   * four columns of a few rows and no word counts.
+   */
+  recentMine: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.storyboard.findMany({
+      where: authoredStoryboardsWhere(ctx.session.user.id),
+      orderBy: [{ lastWrittenAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
+      take: SIDEBAR_STORIES + 1,
+      // The state, so Home carries on with one that can still be written in.
+      select: { id: true, slug: true, title: true, type: true, state: true },
+    })
+    return { stories: rows.slice(0, SIDEBAR_STORIES), more: rows.length > SIDEBAR_STORIES }
+  }),
+
+  /**
+   * Phase 16, item D.5 — where "Continue writing" opens, from Home and from a
+   * story's header: the editor at the section of the main draft this person
+   * last wrote in, or, if they have written nothing here yet, the one anyone
+   * last wrote in. Both sent chapter one, section one, wherever the writing
+   * had got to. Null for anyone who may not write here, and for a story with
+   * no revision at all (every story is made with one).
+   */
+  continueAt: protectedProcedure
+    .input(z.object({ slug: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const actor = actorFrom(ctx.session, ctx.account)
+      const { storyboardId, permissions } = await loadStoryboard(ctx.db, actor, {
+        slug: input.slug,
+      })
+      if (!permissions.canEdit) return null
+      const inMainDraft = {
+        deletedAt: null,
+        mergedIntoId: null,
+        chapter: { deletedAt: null, version: { storyboardId, isMain: true, deletedAt: null } },
+      }
+      const latest = (authorId?: string) =>
+        ctx.db.revision.findFirst({
+          where: { section: inMainDraft, ...(authorId ? { authorId } : {}) },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          select: { section: { select: { lineageId: true } } },
+        })
+      const row = (await latest(ctx.session.user.id)) ?? (await latest())
+      if (!row) return null
+      const lineage = row.section.lineageId
+      const place = (await mainDraftPlaces(ctx.db, storyboardId, [lineage])).get(lineage)
+      return place ? `${place.path}/edit` : null
+    }),
 
   /** Title, logline, genres and the rights note (FR-2.1, FR-14.5). */
   update: activeProcedure.input(updateStoryboardSchema).mutation(async ({ ctx, input }) => {

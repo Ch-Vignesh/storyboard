@@ -213,7 +213,7 @@ User
 `unblock` is the answer to "I want to comment, not rewrite." It is a full request kind, not a lesser one, and it carries no word minimum.
 
 - **FR-5.3** Required on every request: a short title, and an ask of 20–500 words ("what's wrong / what I need").
-- **FR-5.4** **Pre-context** is required for `rewrite` and `continue`: 100–500 words of the story so far, written by the author. This is the answer to "do I have to read chapters 1–3 first." A helper should be able to work from the pre-context alone.
+- **FR-5.4** **Pre-context** is required for `rewrite` and `continue`: 100–500 words of the story so far, written by the author. This is the answer to "do I have to read chapters 1–3 first." A helper should be able to work from the pre-context alone. _(Amended 2026-10-31 by decision 0057: the author writes it, or takes it from up to three of the sections before the one asked about, in reading order, cut to the last 500 words where longer, and may change the words before the request opens.)_
 - **FR-5.5** The author may additionally mark specific earlier sections as **suggested reading**. These render as a collapsible reading list on the request page, in order, inline — never as links that navigate away.
 - **FR-5.6** Optional per request: tone notes, character notes, hard constraints ("she cannot die", "stay in first person"). Constraints render as a checklist on the composer so the helper can see them while writing.
 - **FR-5.7** A `rewrite` request requires the target section to hold at least 150 words. A `continue` request requires the target section to be under 150 words. Both are enforced at creation with a plain-language error.
@@ -368,7 +368,7 @@ User
 | Feature                             | Why not now                                                                                                                                                                     |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Real-time collaborative editing     | Decides your entire stack (CRDT, websockets, presence). The branch model gives asynchronous collaboration for free. Build it in its own surface later, for invited groups only. |
-| AI summaries of prior chapters      | Principle 1.3.1. The pre-context field (FR-5.4) does the same job, written by a human who knows the story.                                                                      |
+| AI summaries of prior chapters      | Principle 1.3.1. The pre-context field (FR-5.4) does the same job, written, or chosen from the story's own sections, by a human who knows the story.                            |
 | Licence verification                | Requires legal judgement you cannot automate. FR-14.5 stores a note instead.                                                                                                    |
 | Section locking while someone works | Contradicts the quota model — multiple people should be able to try.                                                                                                            |
 | Full-text manuscript search         | Privacy implications on unpublished work. Decide the policy first.                                                                                                              |

@@ -4,7 +4,7 @@
  * not: either nobody can stay signed in, or the reset leaves the old sessions
  * where they were, including the one the reset was for.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authConfig, sessionRefused, signedInBeforeReset } from './config'
 
@@ -79,5 +79,41 @@ describe('sessionRefused', () => {
     expect(sessionRefused(now - 2 * day, { ...fresh, passwordChangedAt: ended }, now)).toBe(true)
     // ...and keeps one that signed in after it.
     expect(sessionRefused(now - 60_000, { ...fresh, sessionsEndedAt: ended }, now)).toBe(false)
+  })
+})
+
+/**
+ * 2026-11-01 — another Auth.js application on `localhost` overwrote the
+ * session cookie, and the owner was signed out mid-onboarding. The browser
+ * flow `shared-host-cookies.spec.ts` covers http; this covers https too,
+ * which no local run reaches.
+ */
+describe('the cookies’ names', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  async function configAt(url: string) {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', url)
+    vi.resetModules()
+    return import('./config')
+  }
+
+  it('are our own over http, so another application on the host leaves them alone', async () => {
+    const { authConfig: local, SESSION_COOKIE } = await configAt('http://localhost:3200')
+    expect(SESSION_COOKIE).toBe('draftboard.session-token')
+    const names = Object.values(local.cookies ?? {}).map(({ name }) => name)
+    expect(names).toHaveLength(7)
+    expect(names.every((name) => name.startsWith('draftboard.'))).toBe(true)
+  })
+
+  it('are left to Auth.js over https, so nobody in production is signed out by the change', async () => {
+    const { authConfig: deployed, SESSION_COOKIE } = await configAt(
+      'https://draftboard-cyan.vercel.app',
+    )
+    expect('cookies' in deployed).toBe(false)
+    // Its secure name, `__Secure-authjs.session-token`, contains this.
+    expect(SESSION_COOKIE).toBe('authjs.session-token')
   })
 })

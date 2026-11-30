@@ -45,24 +45,46 @@ export function EditionsPanel({
 
   const [confirming, setConfirming] = useState(false)
   const [note, setNote] = useState('')
+  // The StoryTools board's published state: which edition just went out.
+  const [published, setPublished] = useState<number | null>(null)
   const publish = useMutation(
     trpc.publication.publish.mutationOptions({
-      onSuccess: async () => {
+      onSuccess: async (result) => {
         setConfirming(false)
         setNote('')
+        setPublished(result.number)
         await queryClient.invalidateQueries({ queryKey: listOptions.queryKey })
       },
     }),
   )
 
   return (
-    <section className="mt-10 border-t border-rule pt-6">
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+    <section className="mt-6 rounded-card border border-rule bg-card p-5 shadow-card sm:p-6">
+      {/* Said aloud too: until the list refreshed, nothing said it had worked. */}
+      <div role="status">
+        {published !== null ? (
+          <div className="mb-5 rounded-[14px] border border-leaf-edge bg-leaf-tint px-4 py-3.5 text-leaf-ink">
+            <p className="font-display text-[20px] leading-tight font-semibold">
+              Edition {published} is out
+            </p>
+            <p className="mt-1 text-[14px] leading-relaxed">
+              Anyone who can read the story can read it at its own address.{' '}
+              <Link
+                href={`/s/${slug}/published/${String(published)}`}
+                className="font-semibold text-leaf-ink underline"
+              >
+                Read the edition
+              </Link>
+            </p>
+          </div>
+        ) : null}
+      </div>
+      <h2 className="font-display text-[22px] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Published editions
       </h2>
       <p className="mt-2 max-w-measure text-[13.5px] leading-relaxed text-ink-soft">
         An edition is the main draft as it stands when it is published. Readers find the newest at{' '}
-        <Link href={`/s/${slug}/published`} className="text-pencil hover:underline">
+        <Link href={`/s/${slug}/published`} className="text-cobalt hover:underline">
           its own address
         </Link>
         , and the working draft goes on changing behind it. An edition is never changed and never
@@ -77,7 +99,7 @@ export function EditionsPanel({
             <li key={edition.number} className="text-[13.5px] leading-relaxed text-ink-soft">
               <Link
                 href={`/s/${slug}/published/${String(edition.number)}`}
-                className="text-pencil hover:underline"
+                className="text-cobalt hover:underline"
               >
                 Edition {edition.number}
               </Link>
@@ -94,7 +116,7 @@ export function EditionsPanel({
 
       {canPublish ? (
         confirming ? (
-          <div className="mt-4 border-l-2 border-pencil bg-pencil-wash/40 py-3 pl-4">
+          <div className="mt-4 rounded-[14px] border border-cobalt-wash bg-cobalt-tint px-4 py-3">
             <Label htmlFor="edition-note" className="text-[13px]">
               What changed since the last edition? (optional)
             </Label>
@@ -111,11 +133,11 @@ export function EditionsPanel({
               can read the edition, and it cannot be changed or taken back.
             </p>
             {publish.error ? (
-              <p role="alert" className="mt-2 text-[12.5px] text-crimson">
+              <p role="alert" className="mt-2 text-[12.5px] text-vermilion-ink">
                 {publish.error.message}
               </p>
             ) : null}
-            <div className="mt-2.5 flex items-center gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 variant="primary"
@@ -130,7 +152,7 @@ export function EditionsPanel({
             </div>
           </div>
         ) : (
-          <Button className="mt-4" size="sm" onClick={() => setConfirming(true)}>
+          <Button className="mt-4" variant="primary" onClick={() => setConfirming(true)}>
             Publish an edition
           </Button>
         )

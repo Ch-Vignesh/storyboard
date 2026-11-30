@@ -46,7 +46,7 @@ export function BlockButton({
           Unblock
         </Button>
         {set.error ? (
-          <span role="alert" className="text-crimson">
+          <span role="alert" className="text-vermilion-ink">
             {set.error.message}
           </span>
         ) : null}
@@ -67,12 +67,12 @@ export function BlockButton({
   }
 
   return (
-    <div className="max-w-measure border-l-2 border-rule py-2 pl-4 text-[13.5px] leading-relaxed text-ink">
+    <div className="max-w-measure rounded-[14px] border border-rule bg-card px-4 py-3.5 text-[14px] leading-relaxed text-ink shadow-card">
       <p>
         They can still read your stories. They can&rsquo;t send you suggestions or ideas, and you
         won&rsquo;t hear from them. What they sent before stays where it is.
       </p>
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button
           size="sm"
           disabled={set.isPending}
@@ -89,7 +89,7 @@ export function BlockButton({
         </button>
       </div>
       {set.error ? (
-        <p role="alert" className="mt-2 text-[13px] text-crimson">
+        <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
           {set.error.message}
         </p>
       ) : null}

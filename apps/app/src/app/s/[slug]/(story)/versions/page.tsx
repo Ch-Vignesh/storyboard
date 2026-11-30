@@ -1,13 +1,12 @@
 import { TRPCError } from '@trpc/server'
 import type { Metadata } from 'next'
-import Link from '@/components/link'
 import { notFound } from 'next/navigation'
 
+import Link from '@/components/link'
 import { readTimeZone } from '@/lib/dates'
 import { NOT_INDEXED } from '@/lib/metadata'
 import { caller } from '@/trpc/server'
 
-import { EditionsPanel } from './editions-panel'
 import { VersionsPanel } from './versions-panel'
 
 type Params = { params: Promise<{ slug: string }> }
@@ -36,14 +35,10 @@ export default async function VersionsPage({ params }: Params) {
   ])
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {storyboard.title}
-        </Link>
-      </nav>
-
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Versions</h1>
+    <main id="main" tabIndex={-1} className="max-w-4xl py-8 lg:py-10">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Versions
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         A version is a whole draft of {storyboard.title}. Start another when you want to try a
         different chapter without losing the one you have — nothing is overwritten, and you can make
@@ -59,14 +54,17 @@ export default async function VersionsPage({ params }: Params) {
         timeZone={timeZone}
       />
 
-      {/* Decision 0044 (items 7b.1 and 7b.2) — published editions. */}
-      <EditionsPanel
-        slug={slug}
-        storyboardId={storyboard.id}
-        initialEditions={editions.editions}
-        canPublish={editions.canPublish}
-        timeZone={timeZone}
-      />
+      {/* Decision 0044's editions have a tab of their own since phase 16. */}
+      <p className="mt-8 text-[14px] text-ink-soft">
+        {editions.editions.length > 0
+          ? `${String(editions.editions.length)} ${editions.editions.length === 1 ? 'edition has' : 'editions have'} been published from the main draft. `
+          : 'No edition has been published yet. '}
+        Editions are kept under{' '}
+        <Link href={`/s/${slug}/publish`} className="font-semibold">
+          Publish
+        </Link>
+        .
+      </p>
     </main>
   )
 }

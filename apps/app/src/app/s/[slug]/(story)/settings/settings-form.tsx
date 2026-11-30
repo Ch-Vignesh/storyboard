@@ -1,10 +1,12 @@
 'use client'
 
 import { Button } from '@storyboard/ui/components/button'
+import { cardClass } from '@storyboard/ui/components/card'
 import { Input } from '@storyboard/ui/components/input'
 import { Label } from '@storyboard/ui/components/label'
 import { Select } from '@storyboard/ui/components/select'
 import { Textarea } from '@storyboard/ui/components/textarea'
+import { cn } from '@storyboard/ui/cn'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -29,6 +31,9 @@ import { formatInZone } from '@/lib/time-zone'
 import { useTRPC } from '@/trpc/client'
 
 import { FinishedSwitch } from './finished-switch'
+
+/** A card's title, as the StoryTools board titles the settings' cards. */
+const cardTitle = 'text-[16px] font-bold text-ink'
 
 type Contributor = { id: string; username: string | null; displayName: string | null }
 type Genre = { id: string; name: string }
@@ -152,9 +157,9 @@ export function SettingsForm({
   )
 
   return (
-    <div className="mt-9 space-y-12">
-      <section>
-        <h2 className="text-[13px] font-medium tracking-wide text-ink-faint uppercase">Details</h2>
+    <div className="mt-6 space-y-4">
+      <section className={cn(cardClass, 'p-5 sm:p-6')}>
+        <h2 className={cardTitle}>Details</h2>
         <form
           className="mt-4 space-y-5"
           onSubmit={(event) => {
@@ -238,11 +243,12 @@ export function SettingsForm({
                       aria-pressed={selected}
                       disabled={full}
                       onClick={() => toggleGenre(genre.id)}
-                      className={
+                      className={cn(
+                        'min-h-10 rounded-full border px-3.5 text-[14px] font-semibold transition-colors',
                         selected
-                          ? 'rounded-control border border-pencil bg-pencil-wash px-3 py-1.5 text-[13.5px] text-pencil'
-                          : 'rounded-control border border-rule bg-paper px-3 py-1.5 text-[13.5px] text-ink-soft hover:border-ink-faint disabled:opacity-40 disabled:hover:border-rule'
-                      }
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-rule-strong bg-card text-ink-soft hover:border-ink-faint/50 hover:text-ink disabled:opacity-45 disabled:hover:border-rule-strong disabled:hover:text-ink-soft',
+                      )}
                     >
                       {genre.name}
                     </button>
@@ -251,7 +257,7 @@ export function SettingsForm({
               })}
             </ul>
             {genresMissing && tooFewGenres ? (
-              <p id="genres-missing" role="alert" className="text-[13px] text-crimson">
+              <p id="genres-missing" role="alert" className="text-[13px] text-vermilion-ink">
                 {GENRE_COPY.missing}
               </p>
             ) : null}
@@ -276,7 +282,7 @@ export function SettingsForm({
           </div>
 
           {update.isError ? (
-            <p role="alert" className="text-[13px] text-crimson">
+            <p role="alert" className="text-[13px] text-vermilion-ink">
               {update.error.message}
             </p>
           ) : null}
@@ -287,17 +293,15 @@ export function SettingsForm({
             </Button>
             {/* Present before it has anything to say, so a screen reader
                 hears "Saved" when it arrives. */}
-            <p role="status" className="text-[13px] text-moss">
+            <p role="status" className="text-[13px] text-leaf-ink">
               {saved && !update.isPending ? 'Saved' : ''}
             </p>
           </div>
         </form>
       </section>
 
-      <section>
-        <h2 className="text-[13px] font-medium tracking-wide text-ink-faint uppercase">
-          Who can read it
-        </h2>
+      <section className={cn(cardClass, 'p-5 sm:p-6')}>
+        <h2 className={cardTitle}>Who can read it</h2>
         <p className="mt-3 text-[14px] text-ink">
           This story is <strong className="font-medium">{visibility.toLowerCase()}</strong>.
         </p>
@@ -305,7 +309,7 @@ export function SettingsForm({
         {isOwner ? (
           <>
             {visibility === 'PUBLIC' ? (
-              <p className="mt-3 border-l-2 border-ochre bg-ochre-wash px-4 py-3 text-[13.5px] leading-relaxed text-ink">
+              <p className="mt-3 rounded-[14px] border border-marigold-edge bg-marigold-tint px-4 py-3 text-[14px] leading-relaxed text-marigold-ink">
                 {VISIBILITY_COPY.copyingRisk}
               </p>
             ) : (
@@ -325,7 +329,7 @@ export function SettingsForm({
             </p>
 
             {setVisibilityMutation.isError ? (
-              <p role="alert" className="mt-3 text-[13px] text-crimson">
+              <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
                 {setVisibilityMutation.error.message}
               </p>
             ) : null}
@@ -372,10 +376,8 @@ export function SettingsForm({
 
       {/* FR-14.1 — finished, and what that changes. Moved here from "Take it
           out" by item 8.10. */}
-      <section>
-        <h2 className="text-[13px] font-medium tracking-wide text-ink-faint uppercase">
-          Is it finished?
-        </h2>
+      <section className={cn(cardClass, 'p-5 sm:p-6')}>
+        <h2 className={cardTitle}>Is it finished?</h2>
         {isOwner ? (
           <FinishedSwitch
             storyboardId={storyboardId}
@@ -392,10 +394,8 @@ export function SettingsForm({
         )}
       </section>
 
-      <section>
-        <h2 className="text-[13px] font-medium tracking-wide text-ink-faint uppercase">
-          Delete this story
-        </h2>
+      <section className={cn(cardClass, 'border-vermilion-edge p-5 sm:p-6')}>
+        <h2 className={cn(cardTitle, 'text-vermilion-ink')}>Delete this story</h2>
         {isOwner ? (
           <>
             <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft">
@@ -407,7 +407,7 @@ export function SettingsForm({
             {/* FR-2.6 — a storyboard with credits names the people affected. A count
                 is a number; a list of names is a decision. */}
             {contributors.length > 0 ? (
-              <div className="mt-3 border-l-2 border-crimson bg-paper-sunk px-4 py-3">
+              <div className="mt-3 border-l-2 border-vermilion bg-mist px-4 py-3">
                 <p className="text-[13.5px] leading-relaxed text-ink">
                   {contributors.length === 1
                     ? 'One writer has helped with this story:'
@@ -424,7 +424,7 @@ export function SettingsForm({
             <label className="mt-4 flex items-start gap-2.5 text-[13.5px] text-ink">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 accent-crimson"
+                className="mt-0.5 size-4 accent-vermilion"
                 checked={confirmDelete}
                 onChange={(event) => setConfirmDelete(event.target.checked)}
               />
@@ -432,14 +432,14 @@ export function SettingsForm({
             </label>
 
             {remove.isError ? (
-              <p role="alert" className="mt-3 text-[13px] text-crimson">
+              <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
                 {remove.error.message}
               </p>
             ) : null}
 
             <Button
               className="mt-4"
-              variant="destructive"
+              variant="danger"
               disabled={!confirmDelete || remove.isPending}
               onClick={() => remove.mutate({ storyboardId })}
             >

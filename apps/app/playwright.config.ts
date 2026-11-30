@@ -66,6 +66,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // Phase 16, item D.1 — the screens' baseline (`e2e/snapshots.spec.ts`), kept out
+  // of the repository: it is this machine's drawing of the faces.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   use: {
     baseURL,
     trace: 'on-first-retry',

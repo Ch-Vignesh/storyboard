@@ -60,7 +60,14 @@ test('a writer brings an 80,000-word manuscript in and takes it back out', async
 
   // ── FR-3.7: what survives is on the screen before a file is chosen.
   await page.goto('/import')
-  await expect(page.getByRole('heading', { name: /bring a manuscript in/i })).toBeVisible()
+  // Phase 16 (the NewStory board) — one heading over both ways in, and the
+  // switch says which this is.
+  await expect(page.getByRole('heading', { level: 1, name: 'Start a story' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('navigation', { name: 'How to start' })
+      .getByRole('link', { name: 'Bring a manuscript in' }),
+  ).toHaveAttribute('aria-current', 'page')
   await expect(page.getByText('Fonts, sizes, colours, line spacing')).toBeVisible()
   await expect(page.getByText(/nothing here uses a language model/i)).toBeVisible()
 

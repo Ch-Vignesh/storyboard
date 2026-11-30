@@ -1,6 +1,11 @@
 'use client'
 
+import { Button } from '@storyboard/ui/components/button'
+import { cardClass } from '@storyboard/ui/components/card'
+import { cn } from '@storyboard/ui/cn'
 import { useState } from 'react'
+
+import { copyText } from '@/lib/copy-text'
 
 /**
  * FR-9.6 — the credit lines as plain text, for a manuscript's front matter.
@@ -37,50 +42,45 @@ function render(line: CreditLine): string {
 }
 
 export function CreditLines({ title, lines }: { title: string; lines: CreditLine[] }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   if (lines.length === 0) return null
 
   const text = [`Contributors to ${title}`, '', ...lines.map(render)].join('\n')
 
   return (
-    <section className="mt-10 border-t border-rule pt-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
-          For your front matter
-        </h2>
-        <button
-          type="button"
-          className="text-[13px] text-pencil underline underline-offset-2"
-          onClick={() => {
-            void navigator.clipboard.writeText(text).then(
-              () => {
-                setCopied(true)
-                setTimeout(() => {
-                  setCopied(false)
-                }, 2000)
-              },
-              () => {
-                // Clipboard refused — an insecure origin, or a browser asking
-                // for a permission nobody granted. The text is on the screen
-                // and selectable, which is the fallback and always was.
-                setCopied(false)
-              },
-            )
-          }}
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
+    // The StoryTools board's card beside the people.
+    <section aria-labelledby="front-matter" className={cn(cardClass, 'p-5')}>
+      <h2 id="front-matter" className="text-[15px] font-bold text-ink">
+        For your front matter
+      </h2>
 
-      <p className="mt-2 max-w-measure text-[13.5px] leading-relaxed text-ink-soft">
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">
         Every contribution, as plain text. Paste it into your acknowledgements. The addresses are
         permanent, so a reader can check any line of it.
       </p>
 
-      <pre className="mt-4 overflow-x-auto border border-rule bg-paper-sunk p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-ink-soft">
+      <pre className="mt-3 overflow-x-auto rounded-[10px] border border-rule-soft bg-paper p-3.5 font-manuscript text-[14.5px] leading-[1.7] [overflow-wrap:anywhere] whitespace-pre-wrap text-ink-soft">
         {text}
       </pre>
+
+      <Button
+        variant="secondary"
+        size="sm"
+        className="mt-3.5"
+        onClick={() => {
+          void copyText(text).then((done) => {
+            setCopied(done ? 'copied' : 'failed')
+            setTimeout(() => setCopied('idle'), 2500)
+          })
+        }}
+      >
+        {copied === 'copied' ? 'Copied' : 'Copy'}
+      </Button>
+      {/* Neither way could copy: the text above is on the screen to select. */}
+      <p role="status" className="mt-2 text-[12.5px] text-ink-faint empty:hidden">
+        {copied === 'failed' ? 'It could not be copied here. Select the text above instead.' : ''}
+      </p>
     </section>
   )
 }

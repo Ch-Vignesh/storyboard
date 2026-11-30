@@ -1,25 +1,16 @@
-import { auth } from '@/auth'
-import { redirectIfSessionEnded } from '@/auth/require-session'
-import { SiteHeader } from '@/components/site-header'
+import { currentSession, redirectIfSessionEnded } from '@/auth/require-session'
 
 /**
- * Chrome for the signed-in application. The header itself is
- * `components/site-header.tsx` (phase 14, item 4.1), shared with every page
- * outside this group except the reader, which has its own, and the auth
- * screens. The skip link lives in the root layout (item 4.8), and every page
- * brings its own `<main id="main" tabIndex={-1}>`.
+ * The application's pages. A session the server has refused goes to sign in
+ * again; the browser's own session check clears the cookie on the next page.
+ *
+ * The chrome is chosen below this (phase 16, item B.4, decision 0054): the
+ * member frame for Home, the inbox, Browse and settings (`(framed)`), a
+ * header of their own for the focused tasks of starting a story or bringing
+ * one in (`(start)`), and the admin panel's own. The skip link lives in the
+ * root layout, and every page brings its own `<main id="main" tabIndex={-1}>`.
  */
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth()
-
-  // A session the server has refused goes to sign in again. The browser's own
-  // session check clears the cookie on the next page.
-  await redirectIfSessionEnded(session)
-
-  return (
-    <div className="min-h-screen">
-      <SiteHeader session={session} />
-      {children}
-    </div>
-  )
+  await redirectIfSessionEnded(await currentSession())
+  return children
 }

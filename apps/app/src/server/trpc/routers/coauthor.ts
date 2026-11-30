@@ -59,7 +59,15 @@ export const coauthorRouter = createTRPCRouter({
           id: true,
           acceptedAt: true,
           invitedAt: true,
-          user: { select: { id: true, username: true, displayName: true } },
+          // Phase 16 (the StoryTools board) — each row with its picture.
+          user: {
+            select: {
+              id: true,
+              username: true,
+              displayName: true,
+              avatar: { select: { updatedAt: true } },
+            },
+          },
         },
       })
       return {
@@ -181,7 +189,10 @@ export const coauthorRouter = createTRPCRouter({
       select: {
         id: true,
         invitedAt: true,
-        invitedBy: { select: { username: true, displayName: true } },
+        // Phase 16, item C.14 — with their picture, as the board draws them.
+        invitedBy: {
+          select: { username: true, displayName: true, avatar: { select: { updatedAt: true } } },
+        },
         storyboard: { select: { title: true, logline: true, visibility: true } },
       },
     }),

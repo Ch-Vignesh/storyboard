@@ -57,8 +57,12 @@ export default async function ProofPage({ params }: Params) {
   const savedAt = revision.createdAt.toISOString()
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="font-manuscript text-[30px] leading-tight font-medium text-ink">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto my-8 w-[calc(100%-2rem)] max-w-3xl rounded-card border border-rule bg-card px-5 py-8 shadow-card outline-none sm:my-12 sm:px-10 sm:py-12"
+    >
+      <h1 className="font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Proof of authorship
       </h1>
       <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
@@ -66,7 +70,7 @@ export default async function ProofPage({ params }: Params) {
         page&rsquo;s address can read it. <CopyLink path={`/proof/${revision.id}`} />
       </p>
 
-      <dl className="mt-8 divide-y divide-rule border-y border-rule">
+      <dl className="mt-8 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>div]:px-4 sm:[&>div]:px-5">
         <Row label={WRITER_LABELS[revision.source]}>
           <PersonName person={revision.author} />
         </Row>
@@ -84,7 +88,7 @@ export default async function ProofPage({ params }: Params) {
         </Row>
         <Row label="In">
           {story ? (
-            <Link href={`/s/${story.slug}`} className="text-pencil hover:underline">
+            <Link href={`/s/${story.slug}`} className="text-cobalt hover:underline">
               {story.title}
             </Link>
           ) : (
@@ -102,7 +106,7 @@ export default async function ProofPage({ params }: Params) {
         <p className="mt-6 max-w-measure text-[14px] leading-relaxed text-ink-soft">
           This version brought back the words of one saved on{' '}
           {formatInZone(revision.restoredFrom.createdAt, 'long', timeZone)}.{' '}
-          <Link href={`/proof/${revision.restoredFrom.id}`} className="text-pencil hover:underline">
+          <Link href={`/proof/${revision.restoredFrom.id}`} className="text-cobalt hover:underline">
             The record of that version
           </Link>{' '}
           says who wrote them.
@@ -129,7 +133,7 @@ export default async function ProofPage({ params }: Params) {
 
       {mayTakePdf ? (
         <p className="mt-8 text-[13.5px]">
-          <a href={`/api/export/proof/${revision.id}`} className="text-pencil hover:underline">
+          <a href={`/api/export/proof/${revision.id}`} className="text-cobalt hover:underline">
             Download this record as a PDF
           </a>
           <span className="text-ink-faint"> — it prints this page&rsquo;s address.</span>
@@ -151,7 +155,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /** A name, linked to its profile where there is one (decision 0013: an erased person has none). */
 function PersonName({ person }: { person: Person }) {
   return hasProfile(person) ? (
-    <Link href={`/@${person.username}`} className="text-pencil hover:underline">
+    <Link href={`/@${person.username}`} className="text-cobalt hover:underline">
       {nameOf(person)}
     </Link>
   ) : (

@@ -61,13 +61,16 @@ test('a new writer signs up, verifies, onboards and reaches the dashboard', asyn
 
   // Step 5 — pin at least three genres (FR-1.3).
   await expect(page).toHaveURL(/\/onboarding\/genres/)
-  const finish = page.getByRole('button', { name: /finish/i })
-  await expect(finish).toBeDisabled()
+  const onward = page.getByRole('button', { name: 'Continue' })
+  await expect(onward).toBeDisabled()
   for (const genre of ['Literary fiction', 'Fantasy', 'Horror']) {
     await page.getByRole('button', { name: genre, exact: true }).click()
   }
-  // FR-13.4 (item 2.3) — the rules are on this step, a line each, and Finish
-  // waits for the tick that says they were read.
+  await expect(onward).toBeEnabled()
+  await onward.click()
+  // FR-13.4 (item 2.3) — the rules are the next step (phase 16, item C.3), a
+  // line each, and Finish waits for the tick that says they were read.
+  const finish = page.getByRole('button', { name: /finish/i })
   await expect(page.getByText(/nothing here is private/i)).toBeVisible()
   await expect(finish).toBeDisabled()
   await page.getByRole('checkbox', { name: /community rules/i }).check()
@@ -77,7 +80,9 @@ test('a new writer signs up, verifies, onboards and reaches the dashboard', asyn
   // FR-1.5 — onboarding ends on the dashboard, and the dashboard is never a
   // dead end even with nothing in it.
   await expect(page).toHaveURL(/\/$|\/\?/)
-  await expect(page.getByRole('heading', { name: /your dashboard/i })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/iu }),
+  ).toBeVisible()
   await expect(page.getByText(/stories you are writing/i)).toBeVisible()
   await expect(page.getByRole('link', { name: /start your first story/i })).toBeVisible()
 
@@ -127,7 +132,11 @@ test('a wrong password keeps the email filled in, and the dead ends are named', 
   await expect(page.getByText(/do not match/i)).toBeVisible()
   await expect(page.getByLabel('Email')).toHaveValue(email)
   await expect(page.getByText(/never got the confirmation email/i)).toBeVisible()
-  await expect(page.getByText(/signed up with google/i)).toBeVisible()
+  // The Google dead end is named only where Continue with Google is on the
+  // page (phase 16, item C.2). The flows run with no Google project, so there
+  // is neither the button nor a line sending people to look for it.
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0)
+  await expect(page.getByText(/signed up with google/i)).toHaveCount(0)
 })
 
 /**
@@ -192,6 +201,7 @@ test('a guest who came to help lands back on the request after signing up', asyn
   for (const genre of ['Literary fiction', 'Fantasy', 'Horror']) {
     await page.getByRole('button', { name: genre, exact: true }).click()
   }
+  await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('checkbox', { name: /community rules/i }).check()
   await page.getByRole('button', { name: /finish/i }).click()
 

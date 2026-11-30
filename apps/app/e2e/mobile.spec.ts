@@ -28,7 +28,7 @@ test.describe('on a phone', { tag: '@mobile' }, () => {
     const menu = header().getByRole('button', { name: 'Menu' })
     await expect(menu).toBeVisible()
     await menu.click()
-    await expect(header().getByRole('link', { name: 'Create an account' })).toBeVisible()
+    await expect(header().getByRole('link', { name: 'Start writing' })).toBeVisible()
     await noSidewaysScroll(page, '/browse')
 
     // A member: the dashboard and settings fit.

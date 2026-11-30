@@ -1,7 +1,9 @@
+import { Wordmark } from '@storyboard/ui/components/wordmark'
 import type { Metadata } from 'next'
 
 import { auth } from '@/auth'
 import Link from '@/components/link'
+import { SiteFooter } from '@/components/site-footer'
 
 export const metadata: Metadata = {
   title: 'Not here',
@@ -33,33 +35,43 @@ export default async function NotFound() {
   const session = await auth().catch(() => null)
   const signedIn = Boolean(session?.user)
 
+  // Phase 16, item C.18 — the whole window, the mark at the top for the way
+  // home, the footer at the foot rather than halfway down a tall screen.
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="mx-auto flex min-h-[70svh] max-w-2xl flex-col justify-center px-6 py-16"
-    >
-      <p className="text-[11px] tracking-[0.09em] text-ink-faint uppercase">404</p>
-      <h1 className="mt-3 font-manuscript text-[30px] leading-tight font-medium text-ink">
-        There is nothing here to read
-      </h1>
-      <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
-        Either this address is wrong, or the work that was here is a draft its author has not
-        published. Unpublished writing is not listed and not readable, which is the point of it.
-      </p>
-      <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
-        If it&rsquo;s private, ask its author to invite you as a co-author.
-      </p>
+    <div className="flex min-h-svh flex-col">
+      <header className="mx-auto w-full max-w-2xl px-6 pt-6">
+        <Link href="/" className="inline-flex min-h-11 items-center no-underline">
+          <Wordmark />
+        </Link>
+      </header>
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-16 outline-none"
+      >
+        <p className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">404</p>
+        <h1 className="mt-3 font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+          There is nothing here to read
+        </h1>
+        <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
+          Either this address is wrong, or the work that was here is a draft its author has not
+          published. Unpublished writing is not listed and not readable, which is the point of it.
+        </p>
+        <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
+          If it&rsquo;s private, ask its author to invite you as a co-author.
+        </p>
 
-      <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]">
-        <Link href="/browse">Read something else</Link>
-        {signedIn ? (
-          <Link href="/">Go to your dashboard</Link>
-        ) : (
-          <Link href="/signin">Sign in</Link>
-        )}
-        <Link href="/contact">Write to a person</Link>
-      </div>
-    </main>
+        <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]">
+          <Link href="/browse">Read something else</Link>
+          {signedIn ? (
+            <Link href="/">Go to your dashboard</Link>
+          ) : (
+            <Link href="/signin">Sign in</Link>
+          )}
+          <Link href="/contact">Write to a person</Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
   )
 }

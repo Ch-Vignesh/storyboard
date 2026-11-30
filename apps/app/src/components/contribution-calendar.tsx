@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { CalendarDay } from '@/server/activity'
 
@@ -37,11 +37,11 @@ const MONTHS = [
 
 /** Four steps, in blue pencil. Zero is the paper itself, not a pale blue. */
 const STEPS = [
-  { upTo: 0, tone: 'bg-paper-sunk', label: '0' },
-  { upTo: 1, tone: 'bg-pencil/25', label: '1' },
-  { upTo: 3, tone: 'bg-pencil/50', label: '2 to 3' },
-  { upTo: 6, tone: 'bg-pencil/75', label: '4 to 6' },
-  { upTo: Number.POSITIVE_INFINITY, tone: 'bg-pencil', label: '7 or more' },
+  { upTo: 0, tone: 'bg-mist', label: '0' },
+  { upTo: 1, tone: 'bg-cobalt/25', label: '1' },
+  { upTo: 3, tone: 'bg-cobalt/50', label: '2 to 3' },
+  { upTo: 6, tone: 'bg-cobalt/75', label: '4 to 6' },
+  { upTo: Number.POSITIVE_INFINITY, tone: 'bg-cobalt', label: '7 or more' },
 ] as const
 
 function toneFor(count: number): string {
@@ -63,13 +63,27 @@ export function ContributionCalendar({
   days,
   name,
   isSelf,
+  span = 'the last year',
 }: {
   days: CalendarDay[]
   /** Whose days: the heading reads "Days {name} wrote something for someone". */
   name: string
   isSelf: boolean
+  /** The stretch the days cover, in words: Home shows twenty weeks (phase 16, item C.4). */
+  span?: string
 }) {
   const [shown, setShown] = useState<CalendarDay | null>(null)
+  // One tab stop, moved with the arrow keys (the grid pattern): every square
+  // was its own stop, 365 Tab presses between the profile's band and its tabs
+  // (phase 16, item D.5). It starts on the newest day.
+  const [active, setActive] = useState(days.length - 1)
+  const table = useRef<HTMLTableElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  // On a phone the year scrolls inside its card: open on the newest weeks.
+  useEffect(() => {
+    const element = scroller.current
+    if (element) element.scrollLeft = element.scrollWidth
+  }, [])
   if (days.length === 0) return null
 
   // Columns are weeks, rows are weekdays — the layout everyone already reads.
@@ -99,20 +113,50 @@ export function ContributionCalendar({
   const activeDays = days.filter((day) => day.count > 0).length
   const summary =
     activeDays === 0
-      ? 'No help sent in the last year.'
-      : `Helped on ${String(activeDays)} ${activeDays === 1 ? 'day' : 'days'} in the last year.`
+      ? `No help sent in ${span}.`
+      : `Helped on ${String(activeDays)} ${activeDays === 1 ? 'day' : 'days'} in ${span}.`
+
+  // Across is a week, down is a day, as the squares are laid out.
+  const MOVES: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }
+  function move(event: React.KeyboardEvent) {
+    let next: number
+    if (event.key in MOVES) next = active + (MOVES[event.key] ?? 0)
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = days.length - 1
+    else return
+    event.preventDefault()
+    next = Math.min(days.length - 1, Math.max(0, next))
+    setActive(next)
+    setShown(days[next] ?? null)
+    table.current?.querySelector<HTMLElement>(`[data-day="${String(next)}"]`)?.focus()
+  }
+
+  // The board's squares fill the card on a desktop, and never go below the
+  // 11 px they were, scrolling inside the card on a phone instead.
+  const cell = `clamp(11px, calc((100cqw - 40px) / ${String(weeks.length)} - 3px), 18px)`
 
   return (
     <div>
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+      <h2 className="text-[17px] font-bold text-ink">
         Days {isSelf ? 'you' : name} wrote something for someone
       </h2>
-      <p className="mt-1.5 text-[13px] text-ink-soft">{summary}</p>
+      <p className="mt-1 text-[13px] text-ink-faint">{summary}</p>
 
       {/* Horizontal scroll is confined to this block, never the page. */}
-      <div className="mt-3 overflow-x-auto pb-1">
-        <table className="border-separate border-spacing-[3px]">
-          <caption className="sr-only">Help sent per day over the last year: {summary}</caption>
+      <div
+        ref={scroller}
+        className="[container-type:inline-size] mt-3 overflow-x-auto pb-1"
+        style={{ '--cell': cell } as React.CSSProperties}
+      >
+        <table
+          ref={table}
+          role="grid"
+          className="border-separate border-spacing-[3px]"
+          onKeyDown={move}
+        >
+          <caption className="sr-only">
+            Help sent per day over {span}: {summary}
+          </caption>
           <thead>
             <tr>
               <td aria-hidden />
@@ -141,16 +185,22 @@ export function ContributionCalendar({
                 {weeks.map((week, column) => {
                   const day = week[row]
                   if (!day) {
-                    return <td key={column} className="size-[11px]" aria-hidden />
+                    return <td key={column} className="size-(--cell)" aria-hidden />
                   }
+                  const index = column * 7 + row - leadingBlanks
                   return (
                     <td
                       key={column}
-                      tabIndex={0}
+                      role="gridcell"
+                      data-day={index}
+                      tabIndex={index === active ? 0 : -1}
                       title={describe(day.day, day.count)}
-                      onFocus={() => setShown(day)}
+                      onFocus={() => {
+                        setActive(index)
+                        setShown(day)
+                      }}
                       onMouseEnter={() => setShown(day)}
-                      className={`size-[11px] rounded-[2px] outline-offset-1 focus-visible:outline-2 focus-visible:outline-pencil ${toneFor(day.count)}`}
+                      className={`size-(--cell) rounded-[3px] outline-offset-1 focus-visible:outline-2 focus-visible:outline-cobalt ${toneFor(day.count)}`}
                     >
                       <span className="sr-only">{describe(day.day, day.count)}</span>
                     </td>

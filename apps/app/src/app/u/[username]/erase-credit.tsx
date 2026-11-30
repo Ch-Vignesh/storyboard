@@ -48,27 +48,27 @@ export function EraseCredit({
   }
 
   return (
-    <div className="mt-2.5 border-l-2 border-crimson bg-paper-sunk py-2.5 pl-4">
+    <div className="mt-3 rounded-[14px] border border-vermilion-edge bg-vermilion-wash/50 px-4 py-3">
       <p className="max-w-measure text-[13.5px] leading-relaxed text-ink">
         Your name comes off this contribution everywhere it appears, including in any spin-off of{' '}
         {storyboardTitle}, and it disappears from this profile. The writing itself stays in{' '}
         {storyboardTitle} — it was accepted into someone else&rsquo;s draft and is part of their
         manuscript now. It will be credited to &ldquo;a former contributor&rdquo;.
       </p>
-      <p className="mt-2 max-w-measure text-[13px] leading-relaxed text-ink-faint">
+      <p className="mt-2 max-w-measure text-[13px] leading-relaxed font-semibold text-vermilion-ink">
         This cannot be undone.
       </p>
 
       {erase.error ? (
-        <p role="alert" className="mt-2 text-[12.5px] text-crimson">
+        <p role="alert" className="mt-2 text-[12.5px] text-vermilion-ink">
           {erase.error.message}
         </p>
       ) : null}
 
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          variant="destructive"
+          variant="danger"
           disabled={erase.isPending}
           onClick={() => erase.mutate({ creditId })}
         >

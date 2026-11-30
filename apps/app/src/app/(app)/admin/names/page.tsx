@@ -19,7 +19,9 @@ export default async function NamesPage() {
 
   return (
     <main id="main" tabIndex={-1}>
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Names</h1>
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Names
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         A banned username cannot be chosen; whoever tries is told only that it is taken. A name an
         account already has cannot be banned here: ban the account, from People.

@@ -1,3 +1,5 @@
+import { Button } from '@storyboard/ui/components/button'
+import { Wordmark } from '@storyboard/ui/components/wordmark'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -7,9 +9,10 @@ export const metadata: Metadata = {
 }
 
 /**
- * Phase 14, item 4.7 — the marketing site's 404. One page lives here, so
- * most wrong addresses are old links or typos; both ways on are the front
- * page and the application's library of public stories.
+ * Phase 14, item 4.7 — the marketing site's 404, in Inkwell (phase 16, item
+ * C.1). One page lives here, so most wrong addresses are old links or typos;
+ * both ways on are the front page and the application's library of public
+ * stories.
  */
 export default function NotFound() {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3200'
@@ -18,23 +21,26 @@ export default function NotFound() {
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto flex min-h-[70svh] max-w-2xl flex-col justify-center px-6 py-16"
+      className="mx-auto flex min-h-[80svh] max-w-2xl flex-col justify-center px-6 py-16 outline-none"
     >
-      <p className="text-[11px] tracking-[0.09em] text-ink-faint uppercase">404</p>
-      <h1 className="mt-3 font-manuscript text-[30px] leading-tight font-medium text-ink">
+      <Link href="/" className="mb-10 inline-flex self-start no-underline">
+        <Wordmark />
+      </Link>
+      <p className="text-[12px] font-bold tracking-[0.14em] text-marigold-ink uppercase">404</p>
+      <h1 className="mt-3 font-display text-[40px] leading-tight font-semibold text-ink">
         There is no page here
       </h1>
-      <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-ink-soft">
+      <p className="mt-3 max-w-prose text-[16px] leading-relaxed text-ink-soft">
         The address may be old, or mistyped. The front page says what Draftboard is; the library is
         where the public stories are.
       </p>
-      <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]">
-        <Link href="/" className="text-pencil hover:underline">
-          Front page
-        </Link>
-        <a href={`${appUrl}/browse`} className="text-pencil hover:underline">
-          Browse stories
-        </a>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Button asChild variant="primary">
+          <Link href="/">Front page</Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <a href={`${appUrl}/browse`}>Browse stories</a>
+        </Button>
       </div>
     </main>
   )

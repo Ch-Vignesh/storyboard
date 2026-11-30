@@ -39,8 +39,10 @@ export default function Error({
       tabIndex={-1}
       className="mx-auto flex min-h-[70svh] max-w-2xl flex-col justify-center px-6 py-16"
     >
-      <p className="text-[11px] tracking-[0.09em] text-ochre uppercase">Something broke</p>
-      <h1 className="mt-3 font-manuscript text-[30px] leading-tight font-medium text-ink">
+      <p className="text-[12px] font-bold tracking-[0.12em] text-marigold-ink uppercase">
+        Something broke
+      </p>
+      <h1 className="mt-3 font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         This screen could not be drawn
       </h1>
       <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
@@ -52,7 +54,7 @@ export default function Error({
         <button
           type="button"
           onClick={reset}
-          className="text-pencil-fg min-h-10 rounded-control bg-pencil px-4 text-[14px]"
+          className="inline-flex min-h-11 items-center rounded-control bg-cobalt px-[18px] text-[14px] font-semibold text-white hover:bg-cobalt-deep"
         >
           Try again
         </button>

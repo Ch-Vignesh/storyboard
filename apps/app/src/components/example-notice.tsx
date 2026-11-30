@@ -16,7 +16,8 @@ export async function ExampleNotice({ slug }: { slug: string }) {
   const example = await caller.storyboard.isExample({ slug }).catch(() => false)
   if (!example) return null
   return (
-    <div className="border-b border-ochre/25 bg-ochre-wash/50">
+    // Phase 16, item B.3 — the warning Notice's colours, as a band across the page.
+    <div className="border-b border-marigold-edge bg-marigold-tint">
       <p className="mx-auto max-w-6xl px-6 py-1.5 text-[12.5px] text-ink-soft">
         <ExampleLabel className="mr-2" />
         An example story from the public domain, here to show how helping works.

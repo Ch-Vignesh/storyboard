@@ -43,14 +43,14 @@ export function RemovedList({
 
   return (
     <section className="mt-12">
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+      <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
         Removed in the last {SOFT_DELETE_GRACE_DAYS} days
       </h2>
       <p className="mt-2 max-w-measure text-[13px] leading-relaxed text-ink-soft">
         Brought back, a chapter returns with its sections at the end of the story, and a section at
         the end of its chapter. Requests that closed when they were removed stay closed.
       </p>
-      <ul className="mt-4 divide-y divide-rule border-y border-rule">
+      <ul className="mt-4 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
         {data.chapters.map((chapter) => (
           <li key={chapter.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">
@@ -78,7 +78,7 @@ export function RemovedList({
                 removed {when(section.removedAt)} ·{' '}
                 <Link
                   href={`/s/${slug}/sections/${section.id}/history`}
-                  className="text-pencil hover:underline"
+                  className="text-cobalt hover:underline"
                 >
                   its earlier versions
                 </Link>
@@ -95,7 +95,7 @@ export function RemovedList({
         ))}
       </ul>
       {error ? (
-        <p role="alert" className="mt-3 text-[13px] text-crimson">
+        <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : null}

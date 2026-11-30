@@ -74,8 +74,8 @@ export function HeaderMenu({
   const wideClass = wide === 'row' ? WIDE_ROW[from] : WIDE_HIDDEN[from]
   const openClass =
     panel === 'dropdown'
-      ? 'absolute inset-x-0 top-full z-20 flex flex-col items-start gap-3 border-b border-rule bg-paper px-6 py-4'
-      : 'mt-4 flex flex-col items-start gap-2 border border-rule bg-paper p-4'
+      ? 'absolute inset-x-0 top-full z-20 flex flex-col items-stretch gap-2 border-b border-rule bg-card px-4 py-4 shadow-pop'
+      : 'mt-3 flex flex-col items-stretch gap-1 rounded-card border border-rule bg-card p-3 shadow-card'
 
   return (
     <>

@@ -36,15 +36,19 @@ export default function PrivacyPage() {
   const address = contactAddress()
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="font-manuscript text-[30px] leading-tight font-medium text-ink">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto my-8 w-[calc(100%-2rem)] max-w-3xl rounded-card border border-rule bg-card px-5 py-8 shadow-card outline-none sm:my-12 sm:px-10 sm:py-12"
+    >
+      <h1 className="font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Privacy policy
       </h1>
       <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
         Draftboard is run by its developer, and this page says what it keeps about you, who else
         touches it, and what you can do about it. It is written to be read. Last updated {UPDATED}.
         Questions go to{' '}
-        <a href={`mailto:${address}`} className="text-pencil hover:underline">
+        <a href={`mailto:${address}`} className="text-cobalt hover:underline">
           {address}
         </a>
         .
@@ -167,7 +171,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="font-medium text-ink">Ask:</strong>{' '}
-            <Link href="/contact" className="text-pencil hover:underline">
+            <Link href="/contact" className="text-cobalt hover:underline">
               reach a person
             </Link>
             .
@@ -201,7 +205,7 @@ export default function PrivacyPage() {
           Passwords are hashed with Argon2id. Everything travels over HTTPS. Backups are encrypted
           before they leave the database. If you find a way to read, change or delete what you
           should not be able to,{' '}
-          <Link href="/contact" className="text-pencil hover:underline">
+          <Link href="/contact" className="text-cobalt hover:underline">
             write to us
           </Link>{' '}
           before you tell anyone else.
@@ -227,7 +231,9 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-9">
-      <h2 className="font-manuscript text-[21px] font-medium text-ink">{title}</h2>
+      <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+        {title}
+      </h2>
       <div className="mt-2 max-w-measure space-y-3 text-[14.5px] leading-relaxed text-ink-soft">
         {children}
       </div>

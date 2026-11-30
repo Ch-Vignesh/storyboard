@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@storyboard/ui/cn'
 import { useQuery } from '@tanstack/react-query'
 import Link from '@/components/link'
 
@@ -14,11 +15,11 @@ import { useTRPC } from '@/trpc/client'
  */
 export function SeededPanel() {
   const trpc = useTRPC()
-  const { data, isPending } = useQuery(trpc.admin.seeded.queryOptions())
+  const { data, isPending, isError } = useQuery(trpc.admin.seeded.queryOptions())
 
   return (
-    <section className="mt-12 border-t border-rule pt-8">
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+    <section className="mt-8">
+      <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
         Seeded content
       </h2>
       <p className="mt-2 max-w-measure text-[13.5px] leading-relaxed text-ink-soft">
@@ -29,15 +30,42 @@ export function SeededPanel() {
 
       {isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Counting…</p>
+      ) : isError ? (
+        // A failed read is not "nothing seeded" (phase 16, item D.5).
+        <p role="alert" className="mt-4 text-[13.5px] text-vermilion-ink">
+          The seeded stories did not arrive. Reload the page to try again.
+        </p>
       ) : (
         <>
-          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+          {/* Phase 16, item C.17 — the Admin board's bars: leaf once a target
+              is met, marigold until then. The words carry the numbers; the
+              bar only draws them. */}
+          <dl className="mt-4 grid gap-4 rounded-card border border-rule bg-card p-5 shadow-card sm:p-[22px]">
             {Object.entries(data?.progress ?? {}).map(([name, target]) => (
-              <div key={name}>
-                <dt className="text-[12px] text-ink-faint">{labelFor(name)}</dt>
-                <dd className="mt-0.5 text-[16px] text-ink tabular-nums">
-                  {target.have}
-                  <span className="text-ink-faint"> / {target.want}</span>
+              // Only a term and its descriptions in each group, as a list of
+              // them must hold: the bar is a description too, hidden from
+              // assistive technology since the words say it.
+              <div
+                key={name}
+                className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 text-[14px]"
+              >
+                <dt className="font-bold text-ink">{labelFor(name)}</dt>
+                <dd className="text-ink-soft tabular-nums">
+                  {target.have} of {target.want}
+                </dd>
+                <dd
+                  aria-hidden
+                  className="col-span-2 mt-2 h-2 overflow-hidden rounded-full bg-mist"
+                >
+                  <div
+                    className={cn(
+                      'h-full rounded-full',
+                      target.have >= target.want ? 'bg-leaf' : 'bg-marigold',
+                    )}
+                    style={{
+                      width: `${String(Math.min(100, Math.round((target.have / Math.max(1, target.want)) * 100)))}%`,
+                    }}
+                  />
                 </dd>
               </div>
             ))}
@@ -48,14 +76,14 @@ export function SeededPanel() {
               Nothing seeded yet. FR-15.4 wants 25 stories across 6 genres before launch.
             </p>
           ) : (
-            <ul className="mt-5 divide-y divide-rule border-y border-rule">
+            <ul className="mt-5 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
               {data?.storyboards.map((storyboard) => (
                 <li
                   key={storyboard.id}
                   className="flex items-baseline justify-between gap-4 py-2.5"
                 >
                   <p className="min-w-0 truncate text-[14px]">
-                    <Link href={`/s/${storyboard.slug}`} className="text-pencil hover:underline">
+                    <Link href={`/s/${storyboard.slug}`} className="text-cobalt hover:underline">
                       {storyboard.title}
                     </Link>
                     <span className="text-ink-faint">

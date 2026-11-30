@@ -20,7 +20,9 @@ export default async function ErrorsPage() {
 
   return (
     <main id="main" tabIndex={-1}>
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Errors</h1>
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Errors
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         Faults of the server&rsquo;s own that no code handled, one line for each kind, the most
         recent first, kept for {SERVER_ERRORS.retentionDays} days. Each keeps where it happened, the

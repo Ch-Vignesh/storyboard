@@ -3,6 +3,8 @@
 import { Button } from '@storyboard/ui/components/button'
 import { useEffect, useRef, useState } from 'react'
 
+import { copyText } from '@/lib/copy-text'
+
 /**
  * Phase 14, item 6.11 — one control that puts a page's address on the
  * clipboard. The clipboard API where the browser allows it; a selected,
@@ -15,12 +17,18 @@ export function CopyLink({
   path,
   label = 'Copy link',
   appearance = 'link',
+  className,
 }: {
   /** The address to copy, relative to this site; the page's own when absent. */
   path?: string
   label?: string
-  /** `ghost` matches the buttons in the reader's menu; `link` sits in a line of text. */
-  appearance?: 'link' | 'ghost'
+  /**
+   * `ghost` is a small ghost button; `link` sits in a line of text; `plain`
+   * takes `className` and nothing else, to match the buttons beside it (the
+   * reader's header and its More, phase 16 item C.6).
+   */
+  appearance?: 'link' | 'ghost' | 'plain'
+  className?: string
 }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -39,12 +47,7 @@ export function CopyLink({
 
   const copy = async () => {
     const url = new URL(path ?? window.location.pathname, window.location.origin).toString()
-    try {
-      await navigator.clipboard.writeText(url)
-      settle('copied')
-    } catch {
-      settle(copyByCommand(url) ? 'copied' : 'failed')
-    }
+    settle((await copyText(url)) ? 'copied' : 'failed')
   }
 
   const text = state === 'copied' ? 'Link copied' : label
@@ -54,11 +57,15 @@ export function CopyLink({
         <Button type="button" variant="ghost" size="sm" onClick={() => void copy()}>
           {text}
         </Button>
+      ) : appearance === 'plain' ? (
+        <button type="button" onClick={() => void copy()} className={className}>
+          {text}
+        </button>
       ) : (
         <button
           type="button"
           onClick={() => void copy()}
-          className="text-pencil underline-offset-4 hover:underline"
+          className="text-cobalt underline-offset-4 hover:underline"
         >
           {text}
         </button>
@@ -78,23 +85,4 @@ export function CopyLink({
       ) : null}
     </>
   )
-}
-
-/** The way before the clipboard API, for browsers and origins without it. */
-function copyByCommand(text: string): boolean {
-  const field = document.createElement('textarea')
-  field.value = text
-  field.setAttribute('readonly', '')
-  field.style.position = 'fixed'
-  field.style.opacity = '0'
-  document.body.append(field)
-  field.select()
-  let copied = false
-  try {
-    copied = document.execCommand('copy')
-  } catch {
-    copied = false
-  }
-  field.remove()
-  return copied
 }

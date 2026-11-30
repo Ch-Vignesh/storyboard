@@ -10,6 +10,7 @@ import {
   AUDIT_LOG,
   FEATURE_FLAG_DESCRIPTIONS,
   FEATURE_FLAG_KEYS,
+  MEMBER_LIST_PAGE,
   REPORT_EXCERPT_CHARS,
   REPORT_QUEUE_PAGE,
   REPORTS_TO_SUSPEND,
@@ -65,6 +66,15 @@ const noteSchema = z
 export const adminRouter = createTRPCRouter({
   /** Decision 0043 (item 2b.4) — the numbers the admin opens on. Counts, never pages. */
   overview: adminProcedure('overview.read').query(({ ctx }) => overviewCounts(ctx.db, new Date())),
+
+  /**
+   * Phase 16, item C.17 — the number beside Reports in the panel's sidebar,
+   * for whoever may decide reports: somebody may work the queue without
+   * opening the overview, whose count this is too.
+   */
+  openReportCount: adminProcedure('reports.decide').query(({ ctx }) =>
+    ctx.db.report.count({ where: { state: 'OPEN' } }),
+  ),
 
   /**
    * The queue. Open reports first, oldest first — a queue, not a feed.
@@ -491,8 +501,8 @@ export const adminRouter = createTRPCRouter({
   /**
    * Item 2b.5 — an account by its exact username or email address. Null when
    * nobody has it: not finding a person is an ordinary outcome, not an error.
-   * Exact, because a search over members would be a browsing tool, and this
-   * is not one.
+   * Exact, because this finds one account; browsing is the list's job
+   * (`members`, decision 0053).
    */
   findAccount: adminProcedure('accounts.suspend')
     .input(z.object({ query: z.string().trim().min(1).max(TYPED_ACCOUNT_MAX_CHARS) }))
@@ -505,6 +515,73 @@ export const adminRouter = createTRPCRouter({
         select: { id: true },
       })
       return match ? describeAccount(ctx.db, match.id, viewerOf(ctx)) : null
+    }),
+
+  /**
+   * Decision 0053 — every member, newest first, a page at a time, so the
+   * admin can see who is here without knowing a name to look for. Erased
+   * accounts are left out, as the overview leaves them out of "In all"; the
+   * cursor is the last row's time and id, as the report queue's is. Behind
+   * the same capability as the card a row opens, which shows the same facts.
+   */
+  members: adminProcedure('accounts.suspend')
+    .input(
+      z.object({ cursor: z.object({ at: z.date(), id: z.string().min(1).max(64) }).nullish() }),
+    )
+    .query(async ({ ctx, input }) => {
+      const member = { status: { not: 'DELETED' as const } }
+      const after = input.cursor
+      const [rows, total] = await Promise.all([
+        ctx.db.user.findMany({
+          where: {
+            ...member,
+            ...(after
+              ? {
+                  OR: [
+                    { createdAt: { lt: after.at } },
+                    { createdAt: after.at, id: { lt: after.id } },
+                  ],
+                }
+              : {}),
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: MEMBER_LIST_PAGE + 1,
+          select: {
+            id: true,
+            username: true,
+            displayName: true,
+            email: true,
+            status: true,
+            role: true,
+            bannedAt: true,
+            deletionRequestedAt: true,
+            emailVerifiedAt: true,
+            onboardedAt: true,
+            // Read only to tell an example account apart; never returned.
+            passwordHash: true,
+            createdAt: true,
+            lastSeenAt: true,
+          },
+        }),
+        ctx.db.user.count({ where: member }),
+      ])
+      const page = rows.slice(0, MEMBER_LIST_PAGE)
+      const last = page.at(-1)
+      return {
+        members: page.map(({ emailVerifiedAt, onboardedAt, passwordHash, ...row }) => ({
+          ...row,
+          // The seed's platform account and example helpers (FR-15.3): made
+          // onboarded, with no password, under `.invalid`, which no real
+          // address can be (RFC 2606). Someone who signs up with such an
+          // address can never confirm it, so never finishes signing up.
+          example: row.email.endsWith('.invalid') && onboardedAt !== null && passwordHash === null,
+          confirmed: emailVerifiedAt !== null,
+          onboarded: onboardedAt !== null,
+        })),
+        total,
+        nextCursor:
+          rows.length > MEMBER_LIST_PAGE && last ? { at: last.createdAt, id: last.id } : null,
+      }
     }),
 
   /**

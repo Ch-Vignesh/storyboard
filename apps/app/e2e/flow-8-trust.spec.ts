@@ -1,7 +1,7 @@
 import { grantAdmin, prisma } from '@storyboard/db'
 import { expect, test, type Page } from '@playwright/test'
 
-import { signIn, signUpAndOnboard, storyPath } from './helpers'
+import { sendFromComposer, signIn, signUpAndOnboard, storyPath } from './helpers'
 
 /**
  * Phase 6's three exit criteria:
@@ -75,9 +75,7 @@ async function sendSuggestion(page: Page, requestPath: string, opening: string) 
   // demand). FR-6.2 wants the note anyway.
   await page.getByLabel(/a note to the author/i).fill('What I think comes next.')
 
-  const send = page.getByRole('button', { name: /send this to the author/i })
-  await expect(send).toBeEnabled()
-  await send.click()
+  await sendFromComposer(page)
   // Whether this navigates is the thing under test: an accepted send leaves the
   // composer, and a send refused by the quota stays on it with the reason. So
   // the caller asserts, not this.
@@ -265,7 +263,15 @@ test('ten upheld reports suspend an account, and its work stays', async ({ brows
     'aria-current',
     'page',
   )
-  await expect(adminPage.getByRole('link', { name: 'Admin', exact: true })).toBeVisible()
+  // "Admin" is in the member's sidebar, which the panel's own (phase 16,
+  // item C.17) replaces: so it is looked for on Home.
+  await adminPage.goto('/')
+  await expect(
+    adminPage
+      .getByRole('navigation', { name: 'Draftboard' })
+      .getByRole('link', { name: 'Admin', exact: true }),
+  ).toBeVisible()
+  await adminPage.goto('/admin/reports')
 
   const row = adminPage.getByRole('listitem').filter({ hasText: title })
   await expect(row).toHaveCount(1)
@@ -350,6 +356,17 @@ test('ten upheld reports suspend an account, and its work stays', async ({ brows
       })
     ).bannedAt,
   ).toBeNull()
+
+  // Decision 0053 — the members under the search, newest first. The account is
+  // listed with its address, and "Open the account" brings its card up.
+  await adminPage.reload()
+  const listed = adminPage
+    .getByRole('region', { name: /^Members/ })
+    .getByRole('listitem')
+    .filter({ hasText: `@${target.username}` })
+  await expect(listed).toContainText(target.email)
+  await listed.getByRole('button', { name: /open the account/i }).click()
+  await expect(adminPage.getByRole('article', { name: target.username })).toBeVisible()
 
   // Item 2.7 (decision 0045) — from the Upheld tab, the story the reports were
   // about can be hidden: a guest then finds nothing at its address, and

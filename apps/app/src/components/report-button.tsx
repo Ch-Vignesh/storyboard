@@ -94,8 +94,10 @@ export function ReportButton({
   }
 
   return (
-    <div className={`border-l-2 border-rule bg-paper-sunk py-3 pl-4 ${className ?? ''}`}>
-      <p className="text-[13px] font-medium text-ink">
+    <div
+      className={`rounded-[14px] border border-rule bg-card px-4 py-3.5 shadow-card ${className ?? ''}`}
+    >
+      <p className="text-[14px] font-bold text-ink">
         What is wrong with {TARGET_LABELS[targetType]}?
       </p>
 
@@ -135,15 +137,15 @@ export function ReportButton({
       </div>
 
       {report.error ? (
-        <p role="alert" className="mt-2 text-[12.5px] text-crimson">
+        <p role="alert" className="mt-2 text-[12.5px] text-vermilion-ink">
           {report.error.message}
         </p>
       ) : null}
 
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          variant="default"
+          variant="secondary"
           disabled={category === null || report.isPending}
           onClick={() => {
             if (!category) return
@@ -164,7 +166,7 @@ export function ReportButton({
 
       <p className="mt-2.5 text-[12px] leading-relaxed text-ink-faint">
         A person reads every report. Nobody is told who reported what.{' '}
-        <Link href="/rules" className="text-pencil hover:underline">
+        <Link href="/rules" className="text-cobalt hover:underline">
           The rules
         </Link>{' '}
         say what this place expects.

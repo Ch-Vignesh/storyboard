@@ -6,7 +6,8 @@ import { Label } from '@storyboard/ui/components/label'
 import { Textarea } from '@storyboard/ui/components/textarea'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from '@/components/link'
-import { useState } from 'react'
+import { UserAvatar } from '@/components/user-avatar'
+import { useRef, useState } from 'react'
 
 import {
   CAPABILITY_LABELS,
@@ -17,6 +18,8 @@ import {
 import { ACCOUNT_DELETION_GRACE_DAYS, STANDING_NOTE_MAX_CHARS } from '@/lib/schemas/constants'
 import type { AccountStanding } from '@/server/account-standing'
 import { useTRPC } from '@/trpc/client'
+
+import { MembersList } from './members-list'
 
 type Powers = { canDelete: boolean; canManageRoles: boolean }
 
@@ -31,12 +34,19 @@ function day(date: Date | null | undefined): string {
 /**
  * Decision 0043 (phase 14, item 2b.5) — find one account and act on it. Exact
  * username or address, one card, and every button names its consequence. The
- * server refuses what the screen hides (NFR-6).
+ * server refuses what the screen hides (NFR-6). Decision 0053 — the members
+ * below it, each opening its card here.
  */
 export function PeoplePanel({ canDelete, canManageRoles }: Powers) {
   const trpc = useTRPC()
   const [typed, setTyped] = useState('')
   const [query, setQuery] = useState<string | null>(null)
+  const finder = useRef<HTMLElement>(null)
+  const open = (account: string) => {
+    setTyped(account)
+    setQuery(account)
+    finder.current?.scrollIntoView({ block: 'start' })
+  }
   const {
     data: account,
     isPending,
@@ -46,51 +56,56 @@ export function PeoplePanel({ canDelete, canManageRoles }: Powers) {
   )
 
   return (
-    <section aria-labelledby="find-heading" className="mt-8">
-      <h2
-        id="find-heading"
-        className="text-[12px] font-medium tracking-wide text-ink-faint uppercase"
+    <>
+      <section
+        ref={finder}
+        aria-labelledby="find-heading"
+        className="mt-8 rounded-card border border-rule bg-card p-5 shadow-card sm:p-6"
       >
-        Find an account
-      </h2>
-      <form
-        role="search"
-        className="mt-3 flex flex-wrap items-end gap-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const next = typed.trim()
-          if (next) setQuery(next)
-        }}
-      >
-        <div className="min-w-64 flex-1">
-          <Label htmlFor="people-query">Username or email address</Label>
-          <Input
-            id="people-query"
-            className="mt-1"
-            value={typed}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
-        <Button type="submit" disabled={!typed.trim() || isFetching}>
-          Find the account
-        </Button>
-      </form>
+        <h2 id="find-heading" className="text-[16px] font-bold text-ink">
+          Find an account
+        </h2>
+        <form
+          role="search"
+          className="mt-3 flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const next = typed.trim()
+            if (next) setQuery(next)
+          }}
+        >
+          <div className="min-w-64 flex-1">
+            <Label htmlFor="people-query">Username or email address</Label>
+            <Input
+              id="people-query"
+              className="mt-1"
+              value={typed}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder="Exact username or email"
+            />
+          </div>
+          <Button type="submit" variant="primary" disabled={!typed.trim() || isFetching}>
+            Find the account
+          </Button>
+        </form>
 
-      {query === null ? null : isPending ? (
-        <p className="mt-4 text-[13.5px] text-ink-faint">Looking…</p>
-      ) : account ? (
-        <AccountCard
-          key={account.id}
-          account={account}
-          canDelete={canDelete}
-          canManageRoles={canManageRoles}
-        />
-      ) : (
-        <p className="mt-4 text-[14px] text-ink-soft">Nobody has that username or address.</p>
-      )}
-    </section>
+        {query === null ? null : isPending ? (
+          <p className="mt-4 text-[13.5px] text-ink-faint">Looking…</p>
+        ) : account ? (
+          <AccountCard
+            key={account.id}
+            account={account}
+            canDelete={canDelete}
+            canManageRoles={canManageRoles}
+          />
+        ) : (
+          <p className="mt-4 text-[14px] text-ink-soft">Nobody has that username or address.</p>
+        )}
+      </section>
+      <MembersList onOpen={open} />
+    </>
   )
 }
 
@@ -104,6 +119,7 @@ function AccountCard({
   const refresh = async () => {
     await queryClient.invalidateQueries(trpc.admin.findAccount.pathFilter())
     await queryClient.invalidateQueries({ queryKey: trpc.admin.suspended.queryKey() })
+    await queryClient.invalidateQueries(trpc.admin.members.pathFilter())
   }
 
   const [open, setOpen] = useState<'suspend' | 'ban' | 'delete' | null>(null)
@@ -141,18 +157,24 @@ function AccountCard({
   const note5 = note.trim() || undefined
 
   return (
-    <article aria-label={account.username ?? name} className="mt-6 border-t border-rule pt-5">
-      <h3 className="text-[17px] text-ink">
-        {account.username ? (
-          <Link href={`/@${account.username}`} className="hover:underline">
-            {name}
-          </Link>
-        ) : (
-          name
-        )}
-        {account.username ? <span className="text-ink-faint"> @{account.username}</span> : null}
-        {account.isYou ? <span className="text-ink-faint"> · you</span> : null}
-      </h3>
+    <article
+      aria-label={account.username ?? name}
+      className="mt-5 rounded-[14px] border border-rule bg-desk p-4 sm:p-5"
+    >
+      <div className="flex items-center gap-3">
+        <UserAvatar person={account} size="md" className="size-10" />
+        <h3 className="min-w-0 text-[17px] font-bold [overflow-wrap:anywhere] text-ink">
+          {account.username ? (
+            <Link href={`/@${account.username}`} className="hover:underline">
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+          {account.username ? <span className="text-ink-faint"> @{account.username}</span> : null}
+          {account.isYou ? <span className="text-ink-faint"> · you</span> : null}
+        </h3>
+      </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-[13.5px] sm:grid-cols-3">
         <Fact term="Standing" detail={standing} />
@@ -218,12 +240,12 @@ function AccountCard({
               Lift the ban
             </Button>
           ) : (
-            <Button size="sm" disabled={busy} onClick={() => setOpen('ban')}>
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => setOpen('ban')}>
               Ban
             </Button>
           )}
           {canDelete && !account.deletionRequestedAt ? (
-            <Button size="sm" disabled={busy} onClick={() => setOpen('delete')}>
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => setOpen('delete')}>
               Delete
             </Button>
           ) : null}
@@ -277,6 +299,7 @@ function AccountCard({
             <Button
               type="submit"
               size="sm"
+              variant={open === 'suspend' ? 'secondary' : 'danger'}
               disabled={busy || (open === 'delete' && confirm !== confirmWith)}
             >
               {open === 'suspend'
@@ -297,7 +320,7 @@ function AccountCard({
       ) : null}
 
       {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-crimson">
+        <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : null}
@@ -316,7 +339,7 @@ function Fact({ term, detail }: { term: string; detail: string }) {
   return (
     <div>
       <dt className="text-[12px] text-ink-faint">{term}</dt>
-      <dd className="mt-0.5 text-ink">{detail}</dd>
+      <dd className="mt-0.5 [overflow-wrap:anywhere] text-ink">{detail}</dd>
     </div>
   )
 }
@@ -341,7 +364,7 @@ function RoleControls({
     <section aria-labelledby="role-heading" className="mt-6 border-t border-rule pt-4">
       <h4
         id="role-heading"
-        className="text-[12px] font-medium tracking-wide text-ink-faint uppercase"
+        className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase"
       >
         Role
       </h4>
@@ -405,7 +428,7 @@ function RoleControls({
         </>
       )}
       {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-crimson">
+        <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : null}

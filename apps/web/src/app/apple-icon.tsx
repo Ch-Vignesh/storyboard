@@ -11,7 +11,7 @@ export const contentType = 'image/png'
 export default function AppleIcon() {
   return new ImageResponse(
     <div style={{ display: 'flex', width: '100%', height: '100%' }}>
-      <Mark size={APPLE_ICON_SIZE} />
+      <Mark size={APPLE_ICON_SIZE} square />
     </div>,
     size,
   )

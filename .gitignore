@@ -20,6 +20,8 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+# the screens' baseline (apps/app/e2e/snapshots.spec.ts): this machine's, not CI's
+apps/app/e2e/__screenshots__/
 .vitest/
 
 # environment: commit .env.example only

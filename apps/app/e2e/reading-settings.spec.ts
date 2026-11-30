@@ -47,3 +47,39 @@ test('a guest sets the type size once, and every page arrives set', async ({ pag
       .toBeCloseTo(before * 1.2, 1)
   }
 })
+
+/**
+ * Phase 16, item C.6 (R-2, decision 0054) — the page itself: paper, sepia or
+ * night, chosen in the same panel, drawn by the server from the next request
+ * on, and only the reader's page: the desk around it stays as it is.
+ */
+test('a guest turns the page to night, and the next page arrives on it', async ({ page }) => {
+  const story = '/s/pride-and-prejudice-seedpride01'
+  await page.goto(story)
+  const sheet = page.locator('.reading-page')
+  const ground = () => sheet.evaluate((node) => getComputedStyle(node).backgroundColor)
+  const paper = await ground()
+
+  await page.getByRole('button', { name: 'Reading' }).click()
+  const night = page.getByRole('button', { name: 'Night', exact: true })
+  await expect(night).toHaveAttribute('aria-pressed', 'false')
+  await night.click()
+  await expect(night).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-reading-theme', 'night')
+  // The night page is the frame's ink; the desk around it does not change.
+  await expect.poll(ground).toBe('rgb(22, 26, 51)')
+  expect(
+    await page.locator('body').evaluate((node) => getComputedStyle(node).backgroundColor),
+  ).toBe('rgb(243, 244, 248)')
+
+  // The server draws the next page on it, before any script.
+  const html = await (await page.request.get(story)).text()
+  expect(html).toMatch(/data-reading-theme="night"/u)
+
+  // Sepia, then back to paper.
+  await page.getByRole('button', { name: 'Sepia', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-reading-theme', 'sepia')
+  await page.getByRole('button', { name: 'Paper', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-reading-theme', 'paper')
+  await expect.poll(ground).toBe(paper)
+})

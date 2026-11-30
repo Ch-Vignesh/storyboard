@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { signUpAndOnboard, storyPath } from './helpers'
+import { openReaderMore, signUpAndOnboard, storyPath } from './helpers'
 
 /**
  * Co-authorship (SRS 3.1 and 3.2, FR-9.1, FR-12.2), in the browser: an owner
@@ -33,6 +33,7 @@ test('an owner invites a co-author, who accepts and writes in the story', async 
 
   // SRS 2.2 — "invite a co-author". Creating it opened the editor (item 8.2).
   await ownerPage.goto(story)
+  await openReaderMore(ownerPage)
   await ownerPage.getByRole('link', { name: 'Co-authors' }).click()
   await ownerPage.getByLabel(/invite a co-author/i).fill(`@${writer.username}`)
   await ownerPage.getByRole('button', { name: 'Invite', exact: true }).click()

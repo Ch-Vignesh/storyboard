@@ -18,8 +18,12 @@ export async function DeletionBanner() {
   const finishesOn = await formatDate(status.finishesAt, 'long')
 
   return (
-    <section aria-label="Account deletion" className="border-b border-ochre/40 bg-ochre-wash">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-2.5 text-[13.5px] leading-relaxed text-ink">
+    // Phase 16, item B.3 — the warning Notice's colours, as a band across the page.
+    <section
+      aria-label="Account deletion"
+      className="border-b border-marigold-edge bg-marigold-tint"
+    >
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-2.5 text-[13.5px] leading-relaxed text-marigold-ink">
         {status.byAdmin ? (
           // Decision 0043 (item 2b.5) — closed by an administrator: the way
           // back is the support address, not a button.

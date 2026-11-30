@@ -1,9 +1,9 @@
 'use client'
 
-import { Button } from '@storyboard/ui/components/button'
+import { Switch } from '@storyboard/ui/components/switch'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { FLAG_CACHE_SECONDS } from '@/lib/schemas/constants'
+import { FEATURE_FLAG_LABELS, FLAG_CACHE_SECONDS } from '@/lib/schemas/constants'
 import { formatInZone } from '@/lib/time-zone'
 import { useTRPC } from '@/trpc/client'
 
@@ -19,7 +19,7 @@ import { useTRPC } from '@/trpc/client'
 export function FlagsPanel({ timeZone }: { timeZone: string }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const { data: flags, isPending } = useQuery(trpc.admin.flags.queryOptions())
+  const { data: flags, isPending, isError } = useQuery(trpc.admin.flags.queryOptions())
 
   const setFlag = useMutation(
     trpc.admin.setFlag.mutationOptions({
@@ -30,8 +30,8 @@ export function FlagsPanel({ timeZone }: { timeZone: string }) {
   )
 
   return (
-    <section className="mt-12 border-t border-rule pt-8">
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+    <section className="mt-8">
+      <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
         Kill switches
       </h2>
       <p className="mt-2 max-w-measure text-[13.5px] leading-relaxed text-ink-soft">
@@ -41,24 +41,29 @@ export function FlagsPanel({ timeZone }: { timeZone: string }) {
 
       {isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Reading…</p>
+      ) : isError ? (
+        // A failed read is not an empty card (phase 16, item D.5).
+        <p role="alert" className="mt-4 text-[13.5px] text-vermilion-ink">
+          The switches did not arrive. Reload the page to try again.
+        </p>
       ) : (
-        <ul className="mt-4 divide-y divide-rule border-y border-rule">
+        // Phase 16, item C.17 — the Admin board's switches: one per flag, its
+        // name the label, on meaning paused.
+        <ul className="mt-4 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-[22px]">
           {flags?.map((flag) => (
-            <li key={flag.key} className="flex items-start justify-between gap-4 py-3">
+            <li key={flag.key} className="flex items-center justify-between gap-4 py-4">
               <div className="min-w-0">
-                <p className="text-[13px] text-ink">
-                  <span className="font-mono">{flag.key}</span>
-                  <span
-                    className={
-                      flag.enabled
-                        ? 'ml-2 border border-crimson/40 px-1.5 py-px text-[11px] tracking-wide text-crimson uppercase'
-                        : 'ml-2 border border-rule px-1.5 py-px text-[11px] tracking-wide text-ink-faint uppercase'
-                    }
-                  >
-                    {flag.enabled ? 'On' : 'Off'}
-                  </span>
-                </p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-faint">
+                {/* Its name in words, as the Admin board names it; the key the
+                    code reads stays beside it, small, for whoever runs it. */}
+                <label htmlFor={`flag-${flag.key}`} className="text-[15px] font-bold text-ink">
+                  {FEATURE_FLAG_LABELS[flag.key]}
+                </label>
+                <span className="ml-2 font-mono text-[12px] text-ink-faint">{flag.key}</span>
+                <p
+                  id={`flag-${flag.key}-about`}
+                  className="mt-0.5 text-[13.5px] leading-relaxed text-ink-soft"
+                >
+                  {flag.enabled ? 'On, so paused. ' : 'Off. '}
                   {flag.description}
                 </p>
                 {flag.changedAt && flag.changedBy ? (
@@ -68,23 +73,25 @@ export function FlagsPanel({ timeZone }: { timeZone: string }) {
                   </p>
                 ) : null}
               </div>
-              <Button
-                size="sm"
-                // Switching on stops people doing something; switching off is the undo.
-                variant={flag.enabled ? 'default' : 'destructive'}
+              {/* Switching on stops people doing something; switching off is the undo. */}
+              {/* On is a pause: the board draws it vermilion, not cobalt. */}
+              <Switch
+                id={`flag-${flag.key}`}
+                aria-describedby={`flag-${flag.key}-about`}
+                className="checked:bg-vermilion"
+                checked={flag.enabled}
                 disabled={setFlag.isPending}
-                aria-label={`${flag.enabled ? 'Switch off' : 'Switch on'} ${flag.key}`}
-                onClick={() => setFlag.mutate({ key: flag.key, enabled: !flag.enabled })}
-              >
-                {flag.enabled ? 'Switch off' : 'Switch on'}
-              </Button>
+                onChange={(event) =>
+                  setFlag.mutate({ key: flag.key, enabled: event.target.checked })
+                }
+              />
             </li>
           ))}
         </ul>
       )}
 
       {setFlag.error ? (
-        <p role="alert" className="mt-2 text-[12.5px] text-crimson">
+        <p role="alert" className="mt-2 text-[12.5px] text-vermilion-ink">
           {setFlag.error.message}
         </p>
       ) : null}

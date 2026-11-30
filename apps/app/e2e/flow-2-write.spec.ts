@@ -19,7 +19,7 @@ test('a writer creates a storyboard and writes a section', async ({ page }) => {
   await expect(page).toHaveURL(/\/new/)
 
   await page.getByLabel('Title').fill('The ship never lands')
-  await page.getByLabel('What is it?').selectOption('NOVEL')
+  await page.getByRole('radio', { name: /^Novel\b/u }).check()
   await page.getByRole('button', { name: 'Literary fiction', exact: true }).click()
 
   // FR-13.6 — the honest warning about copying is on the selector itself when
@@ -61,7 +61,7 @@ test('a writer creates a storyboard and writes a section', async ({ page }) => {
   await drafted
   const history = await page.context().newPage()
   await history.goto(page.url().replace(/\/edit$/, '/history'))
-  await expect(history.getByRole('listitem')).toHaveCount(1)
+  await expect(history.getByRole('main').getByRole('listitem')).toHaveCount(1)
   await history.close()
 
   // FR-4.4 — a durable version on demand, and on blur.
@@ -78,7 +78,7 @@ test('a writer creates a storyboard and writes a section', async ({ page }) => {
 
   // Two versions: the empty one the storyboard was created with (FR-2.2) and
   // the one just written. The chain grows; nothing was overwritten.
-  const versions = page.getByRole('listitem')
+  const versions = page.getByRole('main').getByRole('listitem')
   await expect(versions).toHaveCount(2)
   await expect(versions.first()).toContainText('current')
   await expect(versions.first()).toContainText('11 words')

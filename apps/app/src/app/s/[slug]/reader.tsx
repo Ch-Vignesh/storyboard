@@ -1,9 +1,6 @@
 import { cookies } from 'next/headers'
-import Link from '@/components/link'
 
-import { AccountMenu } from '@/components/account-menu'
-
-import { auth } from '@/auth'
+import { currentSession } from '@/auth/require-session'
 import { DeletionBanner } from '@/components/deletion-banner'
 import { readTimeZone } from '@/lib/dates'
 import { logger } from '@/lib/logger'
@@ -16,7 +13,7 @@ import { HiddenStoryBanner } from './hidden-banner'
 import type { AppRouter } from '@/server/trpc/routers/_app'
 import type { inferRouterOutputs } from '@trpc/server'
 
-import { ReaderShell, type StripPerson } from './reader-shell'
+import { type ReaderAccount, ReaderShell, type StripPerson } from './reader-shell'
 
 type StoryboardData = inferRouterOutputs<AppRouter>['storyboard']['get']
 type Strip = inferRouterOutputs<AppRouter>['credit']['strip']
@@ -66,8 +63,10 @@ export async function Reader({
   // "Loading…", so first paint waited on two more round trips, and crawlers
   // and link previews got no prose at all. A failure here is left in the
   // cache unhydrated, and the shell asks again and shows its own error.
-  const [session, timeZone, cookieStore, strip] = await Promise.all([
-    auth(),
+  // One read of the session, shared (`currentSession` is cached per request).
+  const sessionRead = currentSession()
+  const [session, timeZone, cookieStore, strip, frame] = await Promise.all([
+    sessionRead,
     readTimeZone(),
     cookies(),
     // FR-14.1 — a finished story has no margin, so no strip to fill. The
@@ -79,6 +78,9 @@ export async function Reader({
           logger.error({ event: 'reader.strip_failed', err: error }, 'contributors strip failed')
           return null
         }),
+    // Phase 16, item C.6 — who is reading, for the account end of the header;
+    // a guest has none, and a failed read draws the header without it.
+    sessionRead.then((signedIn) => (signedIn?.user ? caller.user.frame().catch(() => null) : null)),
     openingChapterId
       ? queryClient.prefetchQuery(
           trpc.section.listForChapter.queryOptions({ chapterId: openingChapterId }),
@@ -90,6 +92,14 @@ export async function Reader({
           trpc.request.listForStoryboard.queryOptions({ storyboardId: data.storyboard.id }),
         ),
   ])
+
+  const account: ReaderAccount | null = frame?.username
+    ? {
+        username: frame.username,
+        name: frame.displayName ?? frame.username,
+        person: { username: frame.username, displayName: frame.displayName, avatar: frame.avatar },
+      }
+    : null
 
   const contributors: { total: number; people: StripPerson[] } | null = strip
     ? {
@@ -147,18 +157,10 @@ export async function Reader({
             ) : null}
           </>
         }
-        header={
-          <Link
-            key="home"
-            // FR-1.2 (item 4.10) — a guest's way back is Browse; the dashboard needs an account.
-            href={session?.user ? '/' : '/browse'}
-            className="font-manuscript text-[19px] font-medium tracking-tight text-ink"
-          >
-            Draftboard
-          </Link>
-        }
+        // FR-1.2 (item 4.10) — a guest's way back is Browse; the dashboard needs an account.
+        home={session?.user ? '/' : '/browse'}
         // Item 4.1 — the account end of the site header, inside the reader's own.
-        account={<AccountMenu key="account" session={session} />}
+        account={account}
       />
     </HydrateClient>
   )

@@ -111,6 +111,63 @@ describe.skipIf(!databaseUrl)('sub-admins (decision 0043)', () => {
     })
   })
 
+  /**
+   * Phase 16, item C.17 — the count beside Reports in the panel's sidebar:
+   * asked only by whoever decides reports, and counting the open ones. The
+   * counting inside one repeatable-read transaction, rolled back, as the
+   * overview's test does, so other suites writing here cannot move it.
+   */
+  it('counts the open reports for whoever decides them, and for nobody else', async () => {
+    const admin = await person('admin-c17')
+    const reporter = await person('reporter-c17')
+    const helper = await person('helper-c17', 'SUB_ADMIN')
+    const call = await asTheAdmin(admin)
+
+    await call.admin.setGrants({ userId: helper.id, capabilities: ['flags.toggle'] })
+    await expect((await as(helper)).admin.openReportCount()).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    })
+    await call.admin.setGrants({ userId: helper.id, capabilities: ['reports.decide'] })
+    await expect((await as(helper)).admin.openReportCount()).resolves.toEqual(expect.any(Number))
+
+    class RolledBack extends Error {}
+    const { createCallerFactory } = await import('../init')
+    const { appRouter } = await import('./_app')
+    const transaction = db.$transaction(
+      async (tx) => {
+        const inside = createCallerFactory(appRouter)({
+          db: tx as unknown as PrismaClient,
+          session: {
+            user: { id: admin.id, username: admin.username, onboarded: true },
+            expires: '',
+          },
+          account: {
+            status: 'ACTIVE',
+            isAdmin: true,
+            role: 'ADMIN' as const,
+            grants: [],
+            deletionRequestedAt: null,
+            username: admin.username,
+          },
+          headers: new Headers(),
+        })
+        const before = await inside.admin.openReportCount()
+        // One report per reporter per target (a unique key): two targets.
+        const about = {
+          reporterId: reporter.id,
+          targetType: 'USER' as const,
+          category: 'SPAM' as const,
+        }
+        await tx.report.create({ data: { ...about, targetId: admin.id } })
+        await tx.report.create({ data: { ...about, targetId: helper.id, state: 'DISMISSED' } })
+        expect(await inside.admin.openReportCount()).toBe(before + 1)
+        throw new RolledBack('fixture rolled back')
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    )
+    await expect(transaction).rejects.toBeInstanceOf(RolledBack)
+  })
+
   it('takes every door from a suspended sub-admin, and gives them back when lifted', async () => {
     const admin = await person('admin2')
     const helper = await person('helper2', 'SUB_ADMIN')
@@ -217,7 +274,10 @@ describe.skipIf(!databaseUrl)('sub-admins (decision 0043)', () => {
       async (tx) => {
         const before = await overviewCounts(tx, now)
 
-        const member = (label: string, data: { status?: 'DELETED'; lastSeenAt?: Date }) =>
+        const member = (
+          label: string,
+          data: { status?: 'DELETED' | 'SUSPENDED'; lastSeenAt?: Date; onboardedAt?: Date },
+        ) =>
           tx.user.create({
             data: {
               email: `ov-${label}-${run}@example.test`,
@@ -227,10 +287,12 @@ describe.skipIf(!databaseUrl)('sub-admins (decision 0043)', () => {
             },
             select: { id: true },
           })
-        // Counted in all, new and seen; new but not seen; erased, so nowhere.
-        const writer = await member('writer', { lastSeenAt: now })
+        // Counted in all, new, seen and onboarded; new but not seen; erased,
+        // so nowhere; suspended (phase 16, the Admin board's tiles).
+        const writer = await member('writer', { lastSeenAt: now, onboardedAt: now })
         await member('quiet', { lastSeenAt: new Date(now.getTime() - 40 * 24 * 60 * 60 * 1000) })
         await member('erased', { status: 'DELETED' })
+        await member('held', { status: 'SUSPENDED' })
 
         const story = async (label: string, isSeed: boolean) => {
           const storyboard = await tx.storyboard.create({
@@ -329,6 +391,8 @@ describe.skipIf(!databaseUrl)('sub-admins (decision 0043)', () => {
               body: 'Seeded.',
               markedHelpful: true,
             },
+            // Hidden after a report: counted under Trust, wherever it is.
+            { requestId: seed.requestId, authorId: writer.id, body: 'Hidden.', hiddenAt: now },
           ],
         })
         await tx.report.create({
@@ -339,20 +403,39 @@ describe.skipIf(!databaseUrl)('sub-admins (decision 0043)', () => {
             category: 'SPAM',
           },
         })
+        await tx.serverError.create({
+          data: {
+            fingerprint: run,
+            source: 'test',
+            location: 'admin.test.ts',
+            name: 'Error',
+            message: 'An overview fixture.',
+          },
+        })
+        await tx.retiredUsername.create({
+          data: { hash: `ov-banned-${run}`, reason: 'BANNED', name: `ov-banned-${run}` },
+        })
 
         const after = await overviewCounts(tx, now)
         const grew = (read: (counts: typeof after) => number) => read(after) - read(before)
-        expect(grew((counts) => counts.members.total)).toBe(2)
-        expect(grew((counts) => counts.members.newRecent)).toBe(2)
-        expect(grew((counts) => counts.members.newMonth)).toBe(2)
+        expect(grew((counts) => counts.members.total)).toBe(3)
+        expect(grew((counts) => counts.members.newRecent)).toBe(3)
+        expect(grew((counts) => counts.members.newMonth)).toBe(3)
         expect(grew((counts) => counts.members.seenRecent)).toBe(1)
         expect(grew((counts) => counts.members.seenMonth)).toBe(1)
+        expect(grew((counts) => counts.members.onboarded)).toBe(1)
+        expect(grew((counts) => counts.members.suspended)).toBe(1)
         expect(grew((counts) => counts.stories)).toBe(1)
         expect(grew((counts) => counts.openRequests)).toBe(1)
         expect(grew((counts) => counts.suggestions.sent)).toBe(2)
         expect(grew((counts) => counts.suggestions.accepted)).toBe(1)
         expect(grew((counts) => counts.ideasHelped)).toBe(1)
+        // The real story's one version of its section; the seed's is left out.
+        expect(grew((counts) => counts.revisions)).toBe(1)
         expect(grew((counts) => counts.openReports)).toBe(1)
+        expect(grew((counts) => counts.serverErrors)).toBe(1)
+        expect(grew((counts) => counts.hidden)).toBe(1)
+        expect(grew((counts) => counts.bannedNames)).toBe(1)
         throw new RolledBack('fixture rolled back')
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
@@ -383,6 +466,81 @@ describe.skipIf(!databaseUrl)('sub-admins (decision 0043)', () => {
     const seen = await (await as(sub)).admin.findAccount({ query: sub.username })
     expect(seen?.grants).toBeNull()
     expect(seen?.isYou).toBe(true)
+  })
+
+  /**
+   * Decision 0053 — the People screen's list. The fixture's accounts are made
+   * far in the future, so they are the newest whatever else this database
+   * holds, and only they are compared.
+   */
+  it('lists members newest first by cursor, leaving erased accounts out, to accounts.suspend', async () => {
+    const admin = await person('admin8')
+    const run = randomUUID().replaceAll('-', '').slice(0, 8)
+    const at = Date.UTC(2100, 0, 1) + Math.floor(Math.random() * 1_000_000) * 1000
+    const member = async (
+      label: string,
+      offset: number,
+      data: Partial<Prisma.UserCreateInput> = {},
+    ) => {
+      const row = await db.user.create({
+        data: {
+          email: `ml-${label}-${run}@example.test`,
+          username: `ml-${label}-${run}`,
+          emailVerifiedAt: new Date(),
+          onboardedAt: new Date(),
+          createdAt: new Date(at + offset),
+          ...data,
+        },
+        select: { id: true },
+      })
+      people.push(row.id)
+      return row.id
+    }
+    // An example account is the seed's kind: `.invalid`, onboarded, no
+    // password. The same address with a password is somebody's.
+    const unfinished = await member('a', 1, { onboardedAt: null })
+    const seeded = await member('b', 2, { email: `ml-b-${run}@examples.invalid` })
+    await member('erased', 3, { status: 'DELETED' })
+    const unconfirmed = await member('c', 4, { emailVerifiedAt: null })
+    const withPassword = await member('d', 5, {
+      email: `ml-d-${run}@examples.invalid`,
+      passwordHash: 'not-a-real-hash',
+    })
+    const ours = new Set([unfinished, seeded, unconfirmed, withPassword])
+
+    const call = await asTheAdmin(admin)
+    const first = await call.admin.members({})
+    const listed = first.members.filter((row) => ours.has(row.id))
+    expect(listed.map((row) => row.id)).toEqual([withPassword, unconfirmed, seeded, unfinished])
+    expect(
+      listed.map(({ example, confirmed, onboarded }) => ({ example, confirmed, onboarded })),
+    ).toEqual([
+      { example: false, confirmed: true, onboarded: true },
+      { example: false, confirmed: false, onboarded: true },
+      { example: true, confirmed: true, onboarded: true },
+      { example: false, confirmed: true, onboarded: false },
+    ])
+    expect(listed.every((row) => !('passwordHash' in row))).toBe(true)
+    expect(first.total).toBeGreaterThanOrEqual(4)
+
+    // After a row, the next page starts with the one before it.
+    const next = await call.admin.members({
+      cursor: { at: new Date(at + 4), id: unconfirmed },
+    })
+    expect(next.members.filter((row) => ours.has(row.id)).map((row) => row.id)).toEqual([
+      seeded,
+      unfinished,
+    ])
+
+    // The capability that opens People opens the list, and nothing else does.
+    const sub = await person('sub8', 'SUB_ADMIN')
+    await expect((await as(sub)).admin.members({})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await db.subAdminGrant.create({
+      data: { userId: sub.id, capability: 'accounts.suspend', grantedById: admin.id },
+    })
+    await expect((await as(sub)).admin.members({})).resolves.toBeDefined()
+    const plain = await person('plain8')
+    await expect((await as(plain)).admin.members({})).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   /** Item 2b.5 — suspend with a note; a ban is what a lift cannot undo. */

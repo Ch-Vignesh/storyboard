@@ -35,11 +35,18 @@ async function rewrite(page: Page, path: string, text: string) {
 }
 
 async function publish(page: Page, path: string, number: number, note?: string) {
-  await page.goto(`${path}/versions`)
+  // Phase 16 — editions have a tab of their own, Publish, beside Versions.
+  await page.goto(`${path}/publish`)
   await page.getByRole('button', { name: 'Publish an edition' }).click()
   if (note) await page.getByLabel(/what changed since the last edition/i).fill(note)
   await expect(page.getByText(/cannot be changed or taken back/i)).toBeVisible()
   await page.getByRole('button', { name: `Publish edition ${String(number)}` }).click()
+  // The board's published state says it worked, and leads to the edition.
+  await expect(page.getByText(`Edition ${String(number)} is out`)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Read the edition' })).toHaveAttribute(
+    'href',
+    new RegExp(`/published/${String(number)}$`, 'u'),
+  )
   await expect(
     page
       .getByRole('list', { name: 'Published editions' })

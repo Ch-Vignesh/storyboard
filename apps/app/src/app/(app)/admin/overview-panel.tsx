@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@storyboard/ui/cn'
 import { useQuery } from '@tanstack/react-query'
 
 import { useTRPC } from '@/trpc/client'
@@ -11,7 +12,7 @@ import { useTRPC } from '@/trpc/client'
  */
 export function OverviewPanel() {
   const trpc = useTRPC()
-  const { data, isPending } = useQuery(trpc.admin.overview.queryOptions())
+  const { data, isPending, isError, refetch } = useQuery(trpc.admin.overview.queryOptions())
 
   const groups = data
     ? [
@@ -19,10 +20,12 @@ export function OverviewPanel() {
           heading: 'Members',
           items: [
             ['In all', data.members.total],
+            ['Finished onboarding', data.members.onboarded],
             [`New in ${data.windows.recent} days`, data.members.newRecent],
             [`New in ${data.windows.month} days`, data.members.newMonth],
             [`Here in the last ${data.windows.recent} days`, data.members.seenRecent],
             [`Here in the last ${data.windows.month} days`, data.members.seenMonth],
+            ['Suspended', data.members.suspended],
           ] as const,
         },
         {
@@ -33,20 +36,28 @@ export function OverviewPanel() {
             ['Suggestions sent', data.suggestions.sent],
             ['Suggestions accepted', data.suggestions.accepted],
             ['Ideas that helped', data.ideasHelped],
+            ['Section versions written', data.revisions],
           ] as const,
         },
         {
           heading: 'Trust',
-          items: [['Open reports', data.openReports]] as const,
+          items: [
+            ['Open reports', data.openReports],
+            ['Server errors kept', data.serverErrors],
+            ['Hidden after a report', data.hidden],
+            ['Banned names', data.bannedNames],
+          ] as const,
         },
       ]
     : []
+  // Nothing waiting is good news; something waiting is work (the Admin board).
+  const watched: ReadonlySet<string> = new Set(['Open reports', 'Server errors kept'])
 
   return (
     <section aria-labelledby="overview-heading" className="mt-8">
       <h2
         id="overview-heading"
-        className="text-[12px] font-medium tracking-wide text-ink-faint uppercase"
+        className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase"
       >
         The numbers
       </h2>
@@ -57,15 +68,40 @@ export function OverviewPanel() {
 
       {isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Counting…</p>
+      ) : isError ? (
+        // A failed count is not a count of nothing (phase 16, item D.5).
+        <p role="alert" className="mt-4 text-[13.5px] text-vermilion-ink">
+          The numbers did not arrive.{' '}
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="font-semibold text-cobalt hover:underline"
+          >
+            Try again
+          </button>
+        </p>
       ) : (
         groups.map((group) => (
-          <div key={group.heading} className="mt-5">
-            <h3 className="text-[12.5px] font-medium text-ink-soft">{group.heading}</h3>
-            <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
+          <div key={group.heading} className="mt-6">
+            <h3 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
+              {group.heading}
+            </h3>
+            {/* Phase 16, item C.17 — the Admin board's tiles. */}
+            <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
               {group.items.map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-[12px] text-ink-faint">{label}</dt>
-                  <dd className="mt-0.5 text-[18px] text-ink tabular-nums">{value}</dd>
+                <div
+                  key={label}
+                  className="rounded-[14px] border border-rule bg-card px-[18px] py-4 shadow-card"
+                >
+                  <dt className="text-[13px] text-ink-soft">{label}</dt>
+                  <dd
+                    className={cn(
+                      'mt-0.5 font-display text-[34px] leading-none font-semibold text-ink tabular-nums',
+                      watched.has(label) && (value === 0 ? 'text-leaf-ink' : 'text-marigold-ink'),
+                    )}
+                  >
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>

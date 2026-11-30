@@ -310,6 +310,43 @@ describe.skipIf(!databaseUrl)('closing the open requests on a storyboard', () =>
     expect(await toldAuthor()).toBe(2)
   })
 
+  /**
+   * Item 0.1 of `07-languages-and-redesign-plan.md` (decision 0050, amended):
+   * the library's requests are what a newcomer finds first, and every one in
+   * production was opened on the same day, so all of them would close on the
+   * same night. A request on a seeded story stays open; the rest still close.
+   */
+  it('leaves a request on a seeded story open past REQUEST_OPEN_DAYS, and says nothing', async () => {
+    const { closeStaleRequests } = await import('./close-requests')
+    const { REQUEST_OPEN_DAYS } = await import('@/lib/schemas/constants')
+    const longAgo = new Date(Date.now() - (REQUEST_OPEN_DAYS + 20) * 24 * 60 * 60 * 1000)
+
+    const seeded = await aStoryboardBeingHelped()
+    await db.storyboard.update({ where: { id: seeded.storyboard.id }, data: { isSeed: true } })
+    await db.contributionRequest.update({
+      where: { id: seeded.request.id },
+      data: { openedAt: longAgo },
+    })
+    const real = await aStoryboardBeingHelped()
+    await db.contributionRequest.update({
+      where: { id: real.request.id },
+      data: { openedAt: longAgo },
+    })
+
+    expect(await closeStaleRequests(db)).toBe(1)
+    const stateOf = async (id: string) =>
+      (await db.contributionRequest.findUniqueOrThrow({ where: { id }, select: { state: true } }))
+        .state
+    expect(await stateOf(seeded.request.id)).toBe('OPEN')
+    expect(await stateOf(real.request.id)).toBe('CLOSED')
+    // Nobody around the example is told anything, since nothing happened to it.
+    expect(
+      await db.notification.count({
+        where: { userId: { in: [seeded.author, seeded.drafting, seeded.submitted] } },
+      }),
+    ).toBe(0)
+  })
+
   it('does nothing, and says so, when there is nothing open', async () => {
     const { storyboard } = await aStoryboardBeingHelped()
     await close(storyboard.id)

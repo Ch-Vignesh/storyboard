@@ -36,16 +36,26 @@ export default async function ContentsPage({ params, searchParams }: Params) {
   const { version } = data
   // Every link out of here stays in the version being rearranged.
   const versionQuery = version.isMain ? '' : `?version=${encodeURIComponent(version.id)}`
+  // The StoryTools board marks the sections open for help, as the reader's
+  // rail and the editor's do. Requests live on the main draft only; a refusal
+  // leaves the list without marks.
+  const requests = version.isMain
+    ? await caller.request.listForStoryboard({ storyboardId: data.storyboard.id }).catch(() => [])
+    : []
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}${versionQuery}`} className="hover:text-ink hover:underline">
-          {data.storyboard.title}
-        </Link>
-      </nav>
+    <main id="main" tabIndex={-1} className="max-w-3xl py-8 lg:py-10">
+      {/* Item C.13 — the header reads the main draft; an alternate's own
+          contents keep the way to read it. */}
+      {version.isMain ? null : (
+        <p className="mb-4 text-[14px]">
+          <Link href={`/s/${slug}${versionQuery}`} className="font-semibold">
+            Read “{version.name}”
+          </Link>
+        </p>
+      )}
 
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         {version.isMain ? 'Contents' : `Contents of “${version.name}”`}
       </h1>
       {version.isMain ? null : (
@@ -63,6 +73,7 @@ export default async function ContentsPage({ params, searchParams }: Params) {
         versionId={version.id}
         versionQuery={versionQuery}
         chapters={data.chapters}
+        openSectionIds={requests.map((request) => request.sectionId)}
       />
       {/* Item 5.7 — the way back for what was removed lately. */}
       <RemovedList slug={slug} versionId={version.id} timeZone={await readTimeZone()} />

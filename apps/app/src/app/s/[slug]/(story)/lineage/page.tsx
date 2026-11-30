@@ -43,20 +43,14 @@ export default async function LineagePage({ params }: Params) {
   ])
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {storyboard.title}
-        </Link>
-      </nav>
-
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">
+    <main id="main" tabIndex={-1} className="max-w-3xl py-8 lg:py-10">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Where this story came from
       </h1>
 
       {/* ── Ancestors (FR-10.5) */}
       <section className="mt-8">
-        <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+        <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
           Spun off from
         </h2>
         {lineage.ancestors.length === 0 ? (
@@ -74,7 +68,7 @@ export default async function LineagePage({ params }: Params) {
                     <span className="text-ink-soft italic">{ancestor.title}</span>
                   ) : (
                     <>
-                      <Link href={`/s/${ancestor.slug}`} className="text-pencil hover:underline">
+                      <Link href={`/s/${ancestor.slug}`} className="text-cobalt hover:underline">
                         {ancestor.title}
                       </Link>
                       <span className="text-ink-soft"> by {nameOf(ancestor.owner)}</span>
@@ -112,7 +106,7 @@ export default async function LineagePage({ params }: Params) {
 
       {/* ── Descendants (FR-10.6) */}
       <section className="mt-10 border-t border-rule pt-8">
-        <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+        <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
           Taken somewhere else
         </h2>
 
@@ -122,11 +116,11 @@ export default async function LineagePage({ params }: Params) {
           </p>
         ) : (
           <>
-            <ul className="mt-3 divide-y divide-rule border-y border-rule">
+            <ul className="mt-3 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
               {spinOffs.spinOffs.map((spinOff) => (
                 <li key={spinOff.id} className="flex items-baseline justify-between gap-4 py-3.5">
                   <p className="min-w-0 text-[14.5px]">
-                    <Link href={`/s/${spinOff.slug}`} className="text-pencil hover:underline">
+                    <Link href={`/s/${spinOff.slug}`} className="text-cobalt hover:underline">
                       {spinOff.title}
                     </Link>
                     <span className="text-ink-soft"> by {nameOf(spinOff.owner)}</span>

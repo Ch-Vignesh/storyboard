@@ -16,7 +16,9 @@ export default async function FlagsPage() {
 
   return (
     <main id="main" tabIndex={-1}>
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Flags</h1>
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Flags
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         Switches that can be thrown without a deploy, for when something has to stop now. Every one
         says what it pauses.

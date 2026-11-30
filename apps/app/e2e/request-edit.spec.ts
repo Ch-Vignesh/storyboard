@@ -29,7 +29,7 @@ test('an author changes an open request, and a helper sees the change', async ({
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save the changes' })).toBeDisabled()
   await page.getByLabel('At least').fill('150')
-  await page.getByLabel('Character notes').fill('Ruth never explains herself.')
+  await page.getByLabel('Characters', { exact: true }).fill('Ruth never explains herself.')
   await expect(page.getByText('28 of 2,000 characters')).toBeVisible()
   await page.getByRole('button', { name: 'Save the changes' }).click()
 

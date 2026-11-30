@@ -43,16 +43,19 @@ export default async function SectionHistoryByIdPage({ params }: Params) {
   const live = !where.removedAt && !where.joinedInto && !where.chapter.removedAt
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 py-10">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}${suffix}`} className="hover:text-ink hover:underline">
+    <main id="main" tabIndex={-1} className="w-full max-w-3xl py-8 outline-none lg:py-10">
+      <nav aria-label="Breadcrumb" className="mb-5 text-[14px] text-ink-faint">
+        <Link
+          href={`/s/${slug}${suffix}`}
+          className="font-semibold underline underline-offset-2 hover:text-ink"
+        >
           {where.storyboard.title}
         </Link>
         <span aria-hidden> / </span>
         <span>{where.chapter.title}</span>
       </nav>
 
-      <h1 className="font-manuscript text-[26px] leading-tight font-medium text-ink">
+      <h1 className="font-display text-[clamp(1.75rem,3.4vw,2.25rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         History of {name}
       </h1>
       <p className="mt-2 text-[13.5px] text-ink-soft">

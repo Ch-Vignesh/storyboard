@@ -1,5 +1,6 @@
 'use client'
 
+import { Notice, noticeLinkClass } from '@storyboard/ui/components/notice'
 import { useQuery } from '@tanstack/react-query'
 import Link from '@/components/link'
 
@@ -15,6 +16,9 @@ import { useTRPC } from '@/trpc/client'
  * else. Neither is a badge: the first is a courtesy to the reader who wonders
  * why chapter 12 is missing, the second is the visible half of FR-10.6's
  * promise that an author cannot make a spin-off disappear.
+ *
+ * Phase 16, item C.6 — drawn as notes above the page, as the reader's other
+ * notes are; its links are underlined and in the note's own ink.
  */
 export function LineageBanner({
   storyboardId,
@@ -37,15 +41,15 @@ export function LineageBanner({
   if (!origin && total === 0) return null
 
   return (
-    <div className="mb-8 max-w-measure space-y-2">
+    <>
       {origin ? (
-        <p className="border-l-2 border-rule py-1 pl-4 text-[12.5px] leading-relaxed text-ink-faint">
+        <Notice tone="neutral">
           Spun off from {/* A private or deleted original keeps its title to itself. */}
           {origin.hidden || !origin.slug ? (
             <span className="italic">{origin.title}</span>
           ) : (
             <>
-              <Link href={`/s/${origin.slug}`} className="text-pencil hover:underline">
+              <Link href={`/s/${origin.slug}`} className={noticeLinkClass}>
                 {origin.title}
               </Link>{' '}
               by {nameOf(origin.owner)}
@@ -73,7 +77,7 @@ export function LineageBanner({
                   {ancestor.hidden || !ancestor.slug ? (
                     <span className="italic">{ancestor.title}</span>
                   ) : (
-                    <Link href={`/s/${ancestor.slug}`} className="text-pencil hover:underline">
+                    <Link href={`/s/${ancestor.slug}`} className={noticeLinkClass}>
                       {ancestor.title}
                     </Link>
                   )}
@@ -85,25 +89,25 @@ export function LineageBanner({
           {ancestors.length > 1 || lineage.data?.truncated ? (
             <>
               {' '}
-              <Link href={`/s/${slug}/lineage`} className="text-pencil hover:underline">
+              <Link href={`/s/${slug}/lineage`} className={noticeLinkClass}>
                 See the full lineage
               </Link>
               .
             </>
           ) : null}
-        </p>
+        </Notice>
       ) : null}
 
       {total > 0 ? (
-        <p className="border-l-2 border-rule py-1 pl-4 text-[12.5px] leading-relaxed text-ink-faint">
+        <Notice tone="neutral">
           {total === 1 ? 'One writer has' : `${total} writers have`} taken this story somewhere
           else.{' '}
-          <Link href={`/s/${slug}/lineage`} className="text-pencil hover:underline">
+          <Link href={`/s/${slug}/lineage`} className={noticeLinkClass}>
             {total === 1 ? 'See it' : 'See them'}
           </Link>
           .
-        </p>
+        </Notice>
       ) : null}
-    </div>
+    </>
   )
 }

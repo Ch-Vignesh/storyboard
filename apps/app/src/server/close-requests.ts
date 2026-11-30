@@ -67,7 +67,9 @@ export async function closeRequest(
  * opened, or last opened again, closes as the author's own close would, with
  * the people answering it told the same way; and the author is told once per
  * request, so they can open it again if they still want help. A resolved
- * request is left alone: it has had its answer. Returns how many closed.
+ * request is left alone: it has had its answer. So is one on a seeded story,
+ * an example kept open for whoever arrives next (`closesByItselfOn`; item 0.1
+ * of `07-languages-and-redesign-plan.md`). Returns how many closed.
  */
 export async function closeStaleRequests(
   db: PrismaClient,
@@ -78,7 +80,7 @@ export async function closeStaleRequests(
     where: {
       state: { in: ['OPEN', 'ANSWERED'] },
       openedAt: { lt: cutoff },
-      storyboard: { deletedAt: null },
+      storyboard: { deletedAt: null, isSeed: false },
     },
     select: { id: true, openedById: true, openedAt: true },
   })

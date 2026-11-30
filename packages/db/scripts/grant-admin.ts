@@ -17,6 +17,14 @@ import { createPrismaClient } from '../src/client'
 
 loadRootEnv()
 
+/**
+ * Prisma waits 2 s for a connection before giving up on a transaction, and from
+ * a laptop the hosted database takes 2 to 4 s to hand one over (the seed
+ * measured it, prisma/seed/index.ts). The first `--production` run, on
+ * 2026-10-31, failed exactly so: "Unable to start a transaction in the given time".
+ */
+const ACROSS_THE_INTERNET = { maxWait: 30_000, timeout: 30_000 }
+
 function fail(message: string): never {
   console.error(message)
   process.exit(2)
@@ -39,7 +47,11 @@ async function main(): Promise<void> {
     )
   }
 
-  const db = createPrismaClient({ connectionString, log: [] })
+  const db = createPrismaClient({
+    connectionString,
+    log: [],
+    transactionOptions: ACROSS_THE_INTERNET,
+  })
   try {
     const result = await grantAdmin(db, email)
     const demoted = result.demoted.length > 0 ? ` Demoted: ${result.demoted.join(', ')}.` : ''

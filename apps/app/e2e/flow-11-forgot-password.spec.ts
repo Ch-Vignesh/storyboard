@@ -62,7 +62,9 @@ test('a writer who forgot their password resets it, and every earlier session en
 
   // The new one works.
   await signIn(phone, email, NEW_PASSWORD)
-  await expect(phone.getByRole('heading', { name: /your dashboard/iu })).toBeVisible()
+  await expect(
+    phone.getByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/iu }),
+  ).toBeVisible()
 
   // The laptop, signed in before the reset, is signed out by it.
   await page.goto('/settings')
@@ -91,6 +93,9 @@ test('a password is changed from settings, and this device stays signed in', asy
   // As in the address test below: what is typed before the page hydrates is
   // lost, and the button reloads the page instead of changing anything.
   await page.waitForLoadState('networkidle')
+  // Phase 16 (the Settings board) — the row's button opens the form.
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await expect(page.getByRole('button', { name: 'Change password' })).toHaveCount(0)
   // Two forms ask for the current password (the address form first, item 3.2).
   await page
     .getByLabel('Current password', { exact: true })
@@ -98,7 +103,7 @@ test('a password is changed from settings, and this device stays signed in', asy
     .fill('A-long-enough-passphrase-1!')
   await page.getByLabel('New password', { exact: true }).fill(changed)
   await page.getByLabel('Type it again').fill(changed)
-  await page.getByRole('button', { name: 'Change password' }).click()
+  await page.getByRole('button', { name: 'Save the new password' }).click()
   await expect(page.getByText(/^Changed\./)).toBeVisible()
 
   // Still signed in here.
@@ -117,7 +122,9 @@ test('a password is changed from settings, and this device stays signed in', asy
     phone.getByText('That email and password do not match.', { exact: false }),
   ).toBeVisible()
   await signIn(phone, email, changed)
-  await expect(phone.getByRole('heading', { name: /your dashboard/iu })).toBeVisible()
+  await expect(
+    phone.getByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/iu }),
+  ).toBeVisible()
   await elsewhere.close()
 })
 
@@ -130,7 +137,9 @@ test('signing out on every device ends the other sessions too', async ({ page, b
   const elsewhere = await browser.newContext()
   const phone = await elsewhere.newPage()
   await signIn(phone, email, 'A-long-enough-passphrase-1!')
-  await expect(phone.getByRole('heading', { name: /your dashboard/iu })).toBeVisible()
+  await expect(
+    phone.getByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/iu }),
+  ).toBeVisible()
 
   await page.goto('/settings')
   // A click before the page hydrates does nothing.
@@ -157,6 +166,9 @@ test('a writer changes their email address from the link sent to the new one', a
   // stays disabled: the first attempt failed that way on a cold server
   // (phase 14 final pass, 2026-10-24).
   await page.waitForLoadState('networkidle')
+  // Phase 16 (the Settings board) — the row shows the address; its button opens the form.
+  await expect(page.getByText(email, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Change it' }).click()
   await page.getByLabel('New email address').fill(newEmail)
   await page
     .getByLabel('Current password', { exact: true })
@@ -175,7 +187,9 @@ test('a writer changes their email address from the link sent to the new one', a
   await page.goto('/settings')
   await expect(page).toHaveURL(/\/signin/u)
   await signIn(page, newEmail, 'A-long-enough-passphrase-1!')
-  await expect(page.getByRole('heading', { name: /your dashboard/iu })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/iu }),
+  ).toBeVisible()
   await page.goto('/settings')
   await expect(page.getByText(newEmail, { exact: false }).first()).toBeVisible()
 })

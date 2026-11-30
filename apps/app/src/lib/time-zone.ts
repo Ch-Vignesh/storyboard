@@ -72,9 +72,21 @@ export function dayKeyInZone(date: Date, timeZone: string): string {
 }
 
 /** The ways the interface writes a date. One place, so the pages agree. */
-export type DateStyle = 'long' | 'short' | 'dayMonth' | 'dayMonthShort' | 'dateTime' | 'shortTime'
+export type DateStyle =
+  | 'long'
+  | 'short'
+  | 'dayMonth'
+  | 'dayMonthShort'
+  | 'weekdayDayMonth'
+  | 'monthYear'
+  | 'dateTime'
+  | 'shortTime'
 
 const STYLES: Record<DateStyle, Intl.DateTimeFormatOptions> = {
+  /** Friday 31 October: the line over Home's greeting (phase 16, item C.4). */
+  weekdayDayMonth: { weekday: 'long', day: 'numeric', month: 'long' },
+  /** September 2026: when someone joined (the Profile board, phase 16, item C.15). */
+  monthYear: { month: 'long', year: 'numeric' },
   /** 18 October 2026 */
   long: { day: 'numeric', month: 'long', year: 'numeric' },
   /** 18 Oct 2026 */
@@ -91,6 +103,17 @@ const STYLES: Record<DateStyle, Intl.DateTimeFormatOptions> = {
 
 export function formatInZone(date: Date, style: DateStyle, timeZone: string): string {
   return date.toLocaleString('en-GB', { ...STYLES[style], timeZone })
+}
+
+/**
+ * Phase 16, item C.4 — Home greets by the time of day where the person is:
+ * morning from five, afternoon from noon, evening from six until five again.
+ */
+export function greetingFor(date: Date, timeZone: string): string {
+  const hour = Number(date.toLocaleString('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone }))
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 18) return 'Good afternoon'
+  return 'Good evening'
 }
 
 /**

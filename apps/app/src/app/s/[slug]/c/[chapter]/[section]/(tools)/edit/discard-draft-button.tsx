@@ -24,14 +24,14 @@ export function DiscardDraftButton({ sectionId }: { sectionId: string }) {
     <>
       <button
         type="button"
-        className="mt-2 text-[12.5px] text-pencil underline-offset-2 hover:underline disabled:text-ink-faint"
+        className="mt-2 text-[12.5px] text-cobalt underline-offset-2 hover:underline disabled:text-ink-faint"
         disabled={discard.isPending}
         onClick={() => discard.mutate({ sectionId })}
       >
         {discard.isPending ? 'Throwing it away' : 'I have what I need from it: throw it away'}
       </button>
       {discard.isError ? (
-        <p role="alert" className="mt-1 text-[12.5px] text-crimson">
+        <p role="alert" className="mt-1 text-[12.5px] text-vermilion-ink">
           {discard.error.message}
         </p>
       ) : null}

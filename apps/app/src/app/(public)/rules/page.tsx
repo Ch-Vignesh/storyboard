@@ -24,8 +24,12 @@ export default async function RulesPage() {
   // Item 4.10 — a guest's way back is Browse; the dashboard needs an account.
   const session = await auth()
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="font-manuscript text-[30px] leading-tight font-medium text-ink">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto my-8 w-[calc(100%-2rem)] max-w-3xl rounded-card border border-rule bg-card px-5 py-8 shadow-card outline-none sm:my-12 sm:px-10 sm:py-12"
+    >
+      <h1 className="font-display text-[clamp(1.9rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         How this place works
       </h1>
       <p className="mt-3 max-w-measure text-[15px] leading-relaxed text-ink-soft">
@@ -34,7 +38,7 @@ export default async function RulesPage() {
       </p>
 
       <section className="mt-10">
-        <h2 className="font-manuscript text-[21px] font-medium text-ink">
+        <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
           1. A good suggestion answers what was asked
         </h2>
         <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -48,7 +52,7 @@ export default async function RulesPage() {
       </section>
 
       <section className="mt-9">
-        <h2 className="font-manuscript text-[21px] font-medium text-ink">
+        <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
           2. Three at a time, per story
         </h2>
         <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -63,7 +67,7 @@ export default async function RulesPage() {
       </section>
 
       <section className="mt-9">
-        <h2 className="font-manuscript text-[21px] font-medium text-ink">
+        <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
           3. An author can pass without explaining
         </h2>
         <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -78,7 +82,7 @@ export default async function RulesPage() {
       </section>
 
       <section className="mt-9">
-        <h2 className="font-manuscript text-[21px] font-medium text-ink">
+        <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
           4. You are reading work nobody has published
         </h2>
         <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -94,7 +98,7 @@ export default async function RulesPage() {
       </section>
 
       <section className="mt-9">
-        <h2 className="font-manuscript text-[21px] font-medium text-ink">
+        <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
           5. Credit travels with the writing
         </h2>
         <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -111,7 +115,7 @@ export default async function RulesPage() {
       </section>
 
       <section className="mt-9">
-        <h2 className="font-manuscript text-[21px] font-medium text-ink">
+        <h2 className="font-display text-[22px] leading-snug font-semibold tracking-[-0.01em] text-ink">
           6. Nothing here is private
         </h2>
         <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -123,7 +127,7 @@ export default async function RulesPage() {
       </section>
 
       <section className="mt-10 border-t border-rule pt-6">
-        <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+        <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
           If something is wrong
         </h2>
         <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -135,7 +139,7 @@ export default async function RulesPage() {
       </section>
 
       <p className="mt-10 text-[13px] text-ink-faint">
-        <Link href={session?.user ? '/' : '/browse'} className="text-pencil hover:underline">
+        <Link href={session?.user ? '/' : '/browse'} className="text-cobalt hover:underline">
           Back to Draftboard
         </Link>
       </p>

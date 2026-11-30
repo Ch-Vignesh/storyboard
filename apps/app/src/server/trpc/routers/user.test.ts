@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 
 import { createPrismaClient, type PrismaClient } from '@storyboard/db'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { PINNED_GENRES_MIN } from '@/lib/schemas/constants'
+import { PINNED_GENRES_MIN, READING_LINE_HEIGHT, READING_TYPE_SCALE } from '@/lib/schemas/constants'
 
 vi.mock('@/auth', () => ({ auth: async () => null }))
 
@@ -30,19 +30,20 @@ describe.skipIf(!databaseUrl)('choosing a username (FR-1.3)', () => {
     return { id: row.id, run }
   }
 
-  async function as(userId: string) {
+  /** A caller as this user; with a username once they have chosen one. */
+  async function as(userId: string, username: string | null = null) {
     const { createCallerFactory } = await import('../init')
     const { appRouter } = await import('./_app')
     return createCallerFactory(appRouter)({
       db,
-      session: { user: { id: userId, username: null, onboarded: false }, expires: '' },
+      session: { user: { id: userId, username, onboarded: false }, expires: '' },
       account: {
         status: 'ACTIVE',
         isAdmin: false,
         role: 'USER' as const,
         grants: [],
         deletionRequestedAt: null,
-        username: null,
+        username,
       },
       headers: new Headers(),
     })
@@ -168,5 +169,41 @@ describe.skipIf(!databaseUrl)('choosing a username (FR-1.3)', () => {
 
     await db.userGenre.deleteMany({ where: { userId: who.id } })
     await db.genre.deleteMany({ where: { id: { in: genreIds } } })
+  })
+
+  /** NFR-5, decision 0009, and phase 16, item C.6 (R-2) — the page they read on. */
+  it('keeps the page with the type size and line spacing, one setting at a time', async () => {
+    const reader = await newcomer(null)
+    const username = `reads-${reader.run}`
+    await (await as(reader.id)).user.chooseUsername({ username })
+    const call = await as(reader.id, username)
+    expect(await call.user.readingPreferences()).toEqual({
+      typeScale: READING_TYPE_SCALE.default,
+      lineHeight: READING_LINE_HEIGHT.default,
+      theme: 'paper',
+    })
+
+    await expect(call.user.setReadingPreferences({ theme: 'night' })).resolves.toEqual({
+      typeScale: READING_TYPE_SCALE.default,
+      lineHeight: READING_LINE_HEIGHT.default,
+      theme: 'night',
+    })
+    // Changing the size leaves the page alone, and the column is the enum's.
+    await call.user.setReadingPreferences({ typeScale: READING_TYPE_SCALE.max })
+    expect(await call.user.readingPreferences()).toEqual({
+      typeScale: READING_TYPE_SCALE.max,
+      lineHeight: READING_LINE_HEIGHT.default,
+      theme: 'night',
+    })
+    const row = await db.user.findUniqueOrThrow({
+      where: { id: reader.id },
+      select: { readingTheme: true },
+    })
+    expect(row.readingTheme).toBe('NIGHT')
+
+    // Only the three pages there are.
+    await expect(
+      call.user.setReadingPreferences({ theme: 'neon' as unknown as 'paper' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
   })
 })

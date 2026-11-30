@@ -10,11 +10,13 @@ import { useState } from 'react'
 import { STANDING_NOTE_MAX_CHARS } from '@/lib/schemas/constants'
 import { useTRPC } from '@/trpc/client'
 
+import { QuietCard } from '../quiet-card'
+
 /** Decision 0043 (item 2b.6) — ban a name, and the list of the banned, each with its note. */
 export function NamesPanel() {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const { data: names, isPending } = useQuery(trpc.admin.bannedNames.queryOptions())
+  const { data: names, isPending, isError } = useQuery(trpc.admin.bannedNames.queryOptions())
 
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
@@ -37,7 +39,7 @@ export function NamesPanel() {
     <section aria-labelledby="names-heading" className="mt-8">
       <h2
         id="names-heading"
-        className="text-[12px] font-medium tracking-wide text-ink-faint uppercase"
+        className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase"
       >
         Ban a name
       </h2>
@@ -75,15 +77,22 @@ export function NamesPanel() {
         </Button>
       </form>
 
-      <h2 className="mt-10 text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+      <h2 className="mt-10 text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
         Banned names
       </h2>
       {isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Reading…</p>
+      ) : isError ? (
+        // A failed read is not an empty list (phase 16, item D.5).
+        <p role="alert" className="mt-4 text-[13.5px] text-vermilion-ink">
+          The banned names did not arrive. Reload the page to try again.
+        </p>
       ) : (names?.length ?? 0) === 0 ? (
-        <p className="mt-3 text-[14px] text-ink-soft">No name is banned.</p>
+        <QuietCard title="No banned names" className="mt-4">
+          A name banned here can never be taken by anyone.
+        </QuietCard>
       ) : (
-        <ul className="mt-4 divide-y divide-rule border-y border-rule">
+        <ul className="mt-4 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
           {names?.map((row) => (
             <li key={row.name} className="flex items-start justify-between gap-4 py-3">
               <div className="min-w-0">
@@ -113,7 +122,7 @@ export function NamesPanel() {
       )}
 
       {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-crimson">
+        <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : null}

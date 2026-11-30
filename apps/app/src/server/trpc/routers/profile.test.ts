@@ -275,4 +275,73 @@ describe.skipIf(!databaseUrl)('profiles (phase 12 audit)', () => {
       /no such profile/iu,
     )
   })
+  it('counts what Home leads with by the profile’s own rules (phase 16, item C.4)', async () => {
+    const { HOME_CALENDAR_DAYS } = await import('@/lib/schemas/constants')
+    const { closesOn } = await import('@/lib/schemas/help')
+    const helper = await person('home-helper')
+    const author = await person('home-author')
+
+    // Two passages kept in two stories, one of them carried into a spin-off,
+    // which the profile does not count twice; and an idea that helped.
+    const first = await aStoryboard(author.id)
+    const second = await aStoryboard(author.id)
+    const original = await db.credit.create({
+      data: { storyboardId: first.id, contributorId: helper.id, type: 'PROSE' },
+      select: { id: true },
+    })
+    await db.credit.create({
+      data: { storyboardId: second.id, contributorId: helper.id, type: 'PROSE' },
+    })
+    await db.credit.create({
+      data: {
+        storyboardId: (await aStoryboard(author.id)).id,
+        contributorId: helper.id,
+        type: 'PROSE',
+        inheritedFromId: original.id,
+      },
+    })
+    await db.credit.create({
+      data: { storyboardId: first.id, contributorId: helper.id, type: 'IDEA' },
+    })
+
+    const helped = await (await as(helper)).profile.homeStats()
+    expect(helped).toMatchObject({ passages: 2, passageStories: 2, ideas: 1, openOnMine: 0 })
+    expect(helped.nextClosesAt).toBeNull()
+    expect(helped.calendar).toHaveLength(HOME_CALENDAR_DAYS)
+
+    // An open request on the author's story, and one already closed.
+    const version = await db.version.create({
+      data: { storyboardId: first.id, name: 'Main draft', isMain: true, createdById: author.id },
+      select: { id: true },
+    })
+    const chapter = await db.chapter.create({
+      data: { versionId: version.id, lineageId: randomUUID(), order: 0, title: 'One' },
+      select: { id: true },
+    })
+    const section = await db.section.create({
+      data: { chapterId: chapter.id, lineageId: randomUUID(), order: 0, wordCount: 0 },
+      select: { id: true },
+    })
+    const openedAt = new Date('2026-10-20T09:00:00Z')
+    for (const state of ['OPEN', 'CLOSED'] as const) {
+      await db.contributionRequest.create({
+        data: {
+          publicId: `hs${state}${randomUUID().replaceAll('-', '').slice(0, 8)}`,
+          storyboardId: first.id,
+          sectionId: section.id,
+          kind: 'REWRITE',
+          title: 'Stuck here',
+          ask: 'Help with this.',
+          openedById: author.id,
+          state,
+          openedAt,
+        },
+      })
+    }
+    const authoring = await (await as(author)).profile.homeStats()
+    expect(authoring.openOnMine).toBe(1)
+    expect(authoring.nextClosesAt).toEqual(closesOn(openedAt))
+    // Nobody signed in has no numbers.
+    await expect((await as(null)).profile.homeStats()).rejects.toThrow()
+  })
 })

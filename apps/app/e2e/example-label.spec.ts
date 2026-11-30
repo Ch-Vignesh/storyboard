@@ -17,6 +17,10 @@ test('a seeded story says it is an example on its request and contributors pages
   await page.goto(requestPath!)
   await expect(page.getByText('An example story from the public domain')).toBeVisible()
   await expect(page.getByText('Example', { exact: true }).first()).toBeVisible()
+  // Item 0.1 of the languages and redesign plan — an example stays open, so
+  // its page names no day it closes on (decision 0050, amended).
+  await expect(page.getByRole('main')).toContainText('opened by')
+  await expect(page.getByRole('main')).not.toContainText(/Closes (on|by itself)/u)
 
   await page.goto(`${story}/contributors`)
   await expect(page.getByText('An example story from the public domain')).toBeVisible()

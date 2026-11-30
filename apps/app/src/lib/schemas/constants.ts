@@ -17,6 +17,9 @@ export const REQUEST_ASK_PREVIEW_CHARS = 240
 /** FR-5.4 */
 export const REQUEST_PRE_CONTEXT_WORDS = { min: 100, max: 500 } as const
 
+/** FR-5.4, amended by decision 0057: how many earlier sections the story so far may be taken from. */
+export const REQUEST_CONTEXT_SECTIONS = 3
+
 /** FR-5.7 */
 export const REWRITE_TARGET_MIN_WORDS = 150
 export const CONTINUE_TARGET_MAX_WORDS = 150
@@ -319,6 +322,9 @@ export const SEED_TARGETS = {
 /** FR-9.3, FR-9.4 — how many credits, and passed suggestions, a profile lists at a time; "Show older" pages on (item 6.10). */
 export const PROFILE_LISTS = { credits: 100, passed: 50 } as const
 
+/** Phase 16, item C.4 — Home's calendar of days you wrote for someone: the last twenty weeks. */
+export const HOME_CALENDAR_DAYS = 140
+
 /** FR-12.3 — how far back the weekly digest looks. */
 export const WEEKLY_DIGEST_DAYS = 7
 
@@ -413,6 +419,9 @@ export const EMAIL_MAX_CHARS = 254
  * find one or to confirm deleting it. Room for any address and then some.
  */
 export const TYPED_ACCOUNT_MAX_CHARS = 320
+
+/** Decision 0053 — members per page of the People screen's list; "Show more" fetches the next. */
+export const MEMBER_LIST_PAGE = 50
 
 /** A link's token as it arrives: 43 characters today, with room either side. */
 export const LINK_TOKEN_CHARS = { min: 20, max: 200 } as const
@@ -573,6 +582,13 @@ export const FEATURE_FLAG_KEYS = ['pause-sign-ups', 'pause-imports', 'pause-spin
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number]
 
+/** Each switch's name on the admin screen, as the Admin board names them (phase 16). */
+export const FEATURE_FLAG_LABELS: Record<FeatureFlagKey, string> = {
+  'pause-sign-ups': 'Pause sign-ups',
+  'pause-imports': 'Pause imports',
+  'pause-spin-offs': 'Pause spin-offs',
+}
+
 /** What each switch does, in the admin screen's words. `FeatureFlag.description` holds 300. */
 export const FEATURE_FLAG_DESCRIPTIONS: Record<FeatureFlagKey, string> = {
   'pause-sign-ups':
@@ -592,3 +608,9 @@ export const FLAG_CACHE_SECONDS = 30
 
 /** Item 4.1 — the header's count of unread things says "99+" past this. */
 export const BADGE_MAX = 99
+
+/**
+ * Phase 16, item B.1 — the stories a member's sidebar lists by name, the most
+ * recently written first; the rest are a link away, on Home.
+ */
+export const SIDEBAR_STORIES = 6

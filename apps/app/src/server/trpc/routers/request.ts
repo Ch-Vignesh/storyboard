@@ -33,6 +33,7 @@ import {
   GENRE_SELECTION_MAX,
   MARGIN_ASK_CHARS,
   NEEDS_YOU,
+  REQUEST_CONTEXT_SECTIONS,
   REQUEST_PRE_CONTEXT_WORDS,
   REWRITE_TARGET_MIN_WORDS,
 } from '@/lib/schemas/constants'
@@ -41,6 +42,7 @@ import {
   countWords,
   createRequestSchema,
   ideaChangeCutoff,
+  lastWords,
   PRE_CONTEXT_TOO_SHORT,
   PROSE_KINDS,
   updateRequestSchema,
@@ -100,6 +102,8 @@ const REQUEST_SELECT = {
       // Item 9.6 — whether a link preview may describe it, and a crawler index it.
       visibility: true,
       hiddenAt: true,
+      // An example's request never closes by itself, so it prints no day (`closesByItselfOn`).
+      isSeed: true,
       ...AUTHORS_SELECT,
     },
   },
@@ -184,6 +188,52 @@ export const requestRouter = createTRPCRouter({
     )
     return created
   }),
+
+  /**
+   * FR-5.4, amended by decision 0057 — the story so far taken from up to
+   * `REQUEST_CONTEXT_SECTIONS` of the story's own sections, for the author to
+   * keep or change before the request is opened: their text in reading order,
+   * one section after another, cut to the last `REQUEST_PRE_CONTEXT_WORDS.max`
+   * words where it is longer. Only for someone who may open a request on the
+   * story, and only from its main draft, where requests are asked.
+   */
+  storySoFar: protectedProcedure
+    .input(
+      z.object({
+        sectionIds: z.array(z.string().min(1).max(64)).min(1).max(REQUEST_CONTEXT_SECTIONS),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const actor = actorFrom(ctx.session, ctx.account)
+      const loaded: Array<Awaited<ReturnType<typeof loadSection>>> = []
+      for (const sectionId of new Set(input.sectionIds)) {
+        loaded.push(await loadSection(ctx.db, actor, sectionId, 'request:open'))
+      }
+      if (new Set(loaded.map((section) => section.storyboardId)).size > 1) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'The story so far is taken from one story’s sections.',
+        })
+      }
+      for (const versionId of new Set(loaded.map((section) => section.versionId))) {
+        await assertInMainDraft(ctx.db, versionId)
+      }
+
+      const rows = await ctx.db.section.findMany({
+        where: { id: { in: loaded.map((section) => section.sectionId) } },
+        select: {
+          order: true,
+          chapter: { select: { order: true } },
+          currentRevision: { select: { contentText: true } },
+        },
+      })
+      rows.sort((a, b) => a.chapter.order - b.chapter.order || a.order - b.order)
+      const text = rows
+        .map((row) => row.currentRevision?.contentText.trim() ?? '')
+        .filter((part) => part.length > 0)
+        .join('\n\n')
+      return lastWords(text, REQUEST_PRE_CONTEXT_WORDS.max)
+    }),
 
   /** The request page (screen 8). Public: a guest may read one (FR-1.2). */
   get: publicProcedure

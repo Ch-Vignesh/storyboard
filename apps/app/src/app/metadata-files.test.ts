@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 
-import { MARK, PALETTE } from '@storyboard/ui/brand'
+import { MARK, PALETTE, PENCIL_TRANSFORM } from '@storyboard/ui/brand'
 import { describe, expect, it } from 'vitest'
 
 import { contentSecurityPolicy } from '@/lib/csp'
@@ -18,11 +18,13 @@ const here = (name: string) => new URL(`./${name}`, import.meta.url)
 describe('the icon', () => {
   const svg = readFileSync(here('icon.svg'), 'utf8')
 
-  it('is the mark, in the paper and pencil colours', () => {
-    expect(svg).toContain(`d="${MARK.line}"`)
-    expect(svg).toContain(`d="${MARK.caret}"`)
-    expect(svg).toContain(PALETTE.paper)
-    expect(svg).toContain(PALETTE.pencil)
+  it('is the mark: a marigold pencil in a rounded square of ink', () => {
+    expect(svg).toContain(`d="${MARK.pencil}"`)
+    expect(svg).toContain(`d="${MARK.ferrule}"`)
+    expect(svg).toContain(`rx="${String(MARK.radius)}"`)
+    expect(svg).toContain(`transform="${PENCIL_TRANSFORM}"`)
+    expect(svg).toContain(`fill="${PALETTE.ink}"`)
+    expect(svg).toContain(`stroke="${PALETTE.marigold}"`)
   })
 
   it('is drawn, not written: no text, no fonts, nothing fetched', () => {
@@ -36,8 +38,8 @@ describe('the manifest', () => {
   it('names the product and its colours', () => {
     expect(written.name).toBe('Draftboard')
     expect(written.short_name).toBe('Draftboard')
-    expect(written.background_color).toBe(PALETTE.paper)
-    expect(written.theme_color).toBe(PALETTE.paper)
+    expect(written.background_color).toBe(PALETTE.desk)
+    expect(written.theme_color).toBe(PALETTE.ink)
   })
 
   it('lists only icons that exist', () => {

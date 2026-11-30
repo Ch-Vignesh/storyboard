@@ -1,6 +1,5 @@
 import { TRPCError } from '@trpc/server'
 import type { Metadata } from 'next'
-import Link from '@/components/link'
 import { notFound } from 'next/navigation'
 
 import { readTimeZone } from '@/lib/dates'
@@ -43,14 +42,10 @@ export default async function StoryboardSettingsPage({ params }: Params) {
   const genres = await caller.user.genres()
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {storyboard.title}
-        </Link>
-      </nav>
-
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Settings</h1>
+    <main id="main" tabIndex={-1} className="max-w-2xl py-8 lg:py-10">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Settings
+      </h1>
 
       <SettingsForm
         storyboardId={storyboard.id}

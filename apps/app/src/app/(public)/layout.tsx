@@ -1,16 +1,11 @@
-import { SiteHeader } from '@/components/site-header'
+import { SiteFrame } from '@/components/shell/site-frame'
 
 /**
- * Phase 14, item 4.1 — the pages anyone may read without an account: the
- * rules, contact, privacy, terms and unsubscribe. They carry the site header
- * so that a member who lands on one is not stranded, and a guest sees the
- * way in.
+ * The pages anyone may read without an account: the rules, contact, privacy,
+ * terms, unsubscribe and a proof of authorship. A member who lands on one keeps
+ * their sidebar; a guest gets the top bar and the ways in (phase 14, item
+ * 4.1; phase 16, item B.4).
  */
 export default function PublicPagesLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <>
-      <SiteHeader />
-      {children}
-    </>
-  )
+  return <SiteFrame>{children}</SiteFrame>
 }

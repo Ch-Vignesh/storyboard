@@ -147,4 +147,94 @@ describe.skipIf(!databaseUrl)('last written (item 7.6)', () => {
       new Date('2026-09-20T10:00:00Z'),
     )
   })
+
+  it('lists the sidebar’s stories in the same order, a few, and says when there are more (phase 16, B.1)', async () => {
+    const { SIDEBAR_STORIES } = await import('@/lib/schemas/constants')
+    // Enough to pass the limit, each written a day after the last.
+    const made: Array<{ id: string; sectionId: string }> = []
+    for (let index = 0; index <= SIDEBAR_STORIES; index += 1) {
+      const entry = await story(`s${String(index)}`)
+      await write(entry.sectionId, new Date(Date.UTC(2026, 9, 1 + index, 10)))
+      made.push(entry)
+    }
+
+    const { createCallerFactory } = await import('../init')
+    const { appRouter } = await import('./_app')
+    const call = createCallerFactory(appRouter)({
+      db,
+      session: { user: { id: owner.id, username: owner.username, onboarded: true }, expires: '' },
+      account: {
+        status: 'ACTIVE',
+        isAdmin: false,
+        role: 'USER' as const,
+        grants: [],
+        deletionRequestedAt: null,
+        username: owner.username,
+      },
+      headers: new Headers(),
+    })
+    const recent = await call.storyboard.recentMine()
+    const mine = await call.storyboard.listMine()
+
+    expect(recent.stories).toHaveLength(SIDEBAR_STORIES)
+    expect(recent.more).toBe(true)
+    // The newest first, as "Stories you are writing" orders them.
+    expect(recent.stories.map((entry) => entry.id)).toEqual(
+      mine.slice(0, SIDEBAR_STORIES).map((entry) => entry.id),
+    )
+    expect(recent.stories[0]?.id).toBe(made.at(-1)?.id)
+    // Titles, addresses and states only: no counts are read for a frame on
+    // every page. The state is Home's, to carry on with an unfinished one.
+    expect(Object.keys(recent.stories[0] ?? {}).sort()).toEqual([
+      'id',
+      'slug',
+      'state',
+      'title',
+      'type',
+    ])
+  })
+
+  /**
+   * Phase 16, item D.5 — "Continue writing" opened chapter one, section one,
+   * wherever the writing had got to. It opens the section last written in.
+   */
+  it('continues where the writer last wrote', async () => {
+    const { id, sectionId } = await story('k')
+    const slug = `last-written-k-${run}`
+    const version = await db.version.findFirstOrThrow({
+      where: { storyboardId: id, isMain: true },
+      select: { id: true },
+    })
+    const chapter = await db.chapter.create({
+      data: { versionId: version.id, lineageId: randomUUID(), order: 1, title: 'Two' },
+      select: { id: true },
+    })
+    const second = await db.section.create({
+      data: { chapterId: chapter.id, lineageId: randomUUID(), order: 0, wordCount: 0 },
+      select: { id: true },
+    })
+    await write(sectionId, new Date('2026-10-01T10:00:00Z'))
+    await write(second.id, new Date('2026-10-02T10:00:00Z'))
+
+    const { createCallerFactory } = await import('../init')
+    const { appRouter } = await import('./_app')
+    const call = createCallerFactory(appRouter)({
+      db,
+      session: { user: { id: owner.id, username: owner.username, onboarded: true }, expires: '' },
+      account: {
+        status: 'ACTIVE',
+        isAdmin: false,
+        role: 'USER' as const,
+        grants: [],
+        deletionRequestedAt: null,
+        username: owner.username,
+      },
+      headers: new Headers(),
+    })
+
+    expect(await call.storyboard.continueAt({ slug })).toBe(`/s/${slug}/c/2/1/edit`)
+    // Writing in chapter one again moves it back there.
+    await write(sectionId, new Date('2026-10-03T10:00:00Z'))
+    expect(await call.storyboard.continueAt({ slug })).toBe(`/s/${slug}/c/1/1/edit`)
+  })
 })

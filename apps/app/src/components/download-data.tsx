@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonVariants } from '@storyboard/ui/components/button'
 import { useState } from 'react'
 
 /**
@@ -8,7 +9,14 @@ import { useState } from 'react'
  * and a link would open that JSON as a page. On success the file is handed
  * to the browser under the name the route chose.
  */
-export function DownloadData({ className }: { className?: string }) {
+export function DownloadData({
+  className,
+  appearance = 'link',
+}: {
+  className?: string
+  /** `link` sits in a sentence; `button` stands on its own (settings, phase 16 item C.16). */
+  appearance?: 'link' | 'button'
+}) {
   const [state, setState] = useState<'idle' | 'working' | 'done'>('idle')
   const [note, setNote] = useState<string | null>(null)
 
@@ -44,17 +52,20 @@ export function DownloadData({ className }: { className?: string }) {
     <span className={className}>
       <button
         type="button"
-        className="text-pencil underline-offset-2 hover:underline disabled:text-ink-faint"
+        className={
+          appearance === 'button'
+            ? buttonVariants()
+            : 'text-cobalt underline-offset-2 hover:underline disabled:text-ink-faint'
+        }
         disabled={state === 'working'}
         onClick={() => void download()}
       >
         {state === 'working' ? 'Preparing your download' : 'Download your data'}
       </button>
-      {note ? (
-        <span role="status" className="ml-2 text-ink-soft">
-          {note}
-        </span>
-      ) : null}
+      {/* Always present, so what is put in it is read out. */}
+      <span role="status" className="ml-2 text-ink-soft">
+        {note}
+      </span>
     </span>
   )
 }

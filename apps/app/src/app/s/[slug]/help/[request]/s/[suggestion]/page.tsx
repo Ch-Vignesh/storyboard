@@ -1,13 +1,17 @@
+import { Notice, noticeLinkClass } from '@storyboard/ui/components/notice'
 import { TRPCError } from '@trpc/server'
 import type { Metadata } from 'next'
-import Link from '@/components/link'
 import { notFound, redirect } from 'next/navigation'
 
-import { PASS_CHIPS, suggestionStateLabel, waitsOnClosedRequest } from '@/lib/schemas/help'
 import { CopyLink } from '@/components/copy-link'
+import { ExampleNotice } from '@/components/example-notice'
+import Link from '@/components/link'
 import { ReportButton } from '@/components/report-button'
+import { FocusHeader } from '@/components/shell/focus-header'
+import { UserAvatar } from '@/components/user-avatar'
 import { readTimeZone } from '@/lib/dates'
 import { orNotFound, suggestionMetadata } from '@/lib/metadata'
+import { PASS_CHIPS, suggestionStateLabel, waitsOnClosedRequest } from '@/lib/schemas/help'
 import { formatInZone } from '@/lib/time-zone'
 import { caller } from '@/trpc/server'
 
@@ -23,7 +27,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return orNotFound(suggestionMetadata(caller, suggestion))
 }
 
-/** Screen 10 — side by side, accept or pass at the foot (FR-7, FR-6.10). */
+/**
+ * Screen 10 — side by side, and the decision beside it (FR-7, FR-6.10), drawn
+ * as the Review board (phase 16, item C.9): a focused page with a way back to
+ * the request, the helper's name and their note first, the counts, the two
+ * ways of reading, and "Your decision".
+ */
 export default async function SuggestionPage({ params }: Params) {
   const timeZone = await readTimeZone()
   const { slug, request: requestPublicId, suggestion: suggestionPublicId } = await params
@@ -36,7 +45,7 @@ export default async function SuggestionPage({ params }: Params) {
     throw error
   }
 
-  const { suggestion, permissions, proofRevisionId } = data
+  const { suggestion, permissions, proofRevisionId, place, credit } = data
   // At its own request's and story's address only, as the request page.
   const own = suggestion.request
   if (own.storyboard.slug !== slug || own.publicId !== requestPublicId) {
@@ -50,112 +59,137 @@ export default async function SuggestionPage({ params }: Params) {
   const name =
     suggestion.contributor.displayName ?? suggestion.contributor.username ?? 'a contributor'
   const closed = waitsOnClosedRequest(suggestion.state, suggestion.request.state)
+  const backHref = `/s/${slug}/help/${requestPublicId}`
+  const passReason =
+    suggestion.state === 'PASSED' && suggestion.passReason
+      ? (PASS_CHIPS.find((chip) => chip.value === suggestion.passReason)?.label ?? null)
+      : null
+  const requestOpen = suggestion.request.state === 'OPEN' || suggestion.request.state === 'ANSWERED'
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-6 py-10">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {suggestion.request.storyboard.title}
-        </Link>
-        <span aria-hidden> / </span>
-        <Link
-          href={`/s/${slug}/help/${requestPublicId}`}
-          className="hover:text-ink hover:underline"
-        >
-          {suggestion.request.title}
-        </Link>
-      </nav>
-
-      <header className="mb-6">
-        <h1 className="font-manuscript text-[26px] leading-tight font-medium text-ink">
-          {name}&rsquo;s suggestion
-        </h1>
-        <p className="mt-1.5 text-[13px] text-ink-faint">
-          {suggestion.wordCount} words ·{' '}
-          {suggestionStateLabel(suggestion.state, suggestion.request.state)}
-          {suggestion.submittedAt
-            ? ` · sent ${formatInZone(suggestion.submittedAt, 'dayMonth', timeZone)}`
-            : null}
-          {/* D-12 (item 6.7) — changed after it was sent, and when. */}
-          {suggestion.editedAt
-            ? ` · edited ${formatInZone(suggestion.editedAt, 'dateTime', timeZone)}`
-            : null}
-          {' · '}
-          {/* Item 6.11 — its own address, which is permanent (FR-9.4). */}
-          <CopyLink path={`/s/${slug}/help/${requestPublicId}/s/${suggestionPublicId}`} />
-        </p>
+    <>
+      <FocusHeader
+        back={{ href: backHref, label: 'Back to the request' }}
+        place={
+          <>
+            <Link href={`/s/${slug}`} className="text-ink-faint no-underline hover:underline">
+              {suggestion.request.storyboard.title}
+            </Link>
+            {` · ${suggestion.request.title}`}
+          </>
+        }
+      />
+      {/* FR-15.3 (item 7.7) — an example story says so here too. */}
+      <ExampleNotice slug={slug} />
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1360px] px-4 pt-6 pb-16 outline-none sm:px-6 lg:pt-7"
+      >
+        <header className="flex items-center gap-4">
+          <UserAvatar person={suggestion.contributor} size="lg" />
+          <div className="min-w-0">
+            <h1 className="font-display text-[clamp(1.75rem,3.6vw,2.25rem)] leading-tight font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] text-ink">
+              {name}&rsquo;s suggestion
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-1 text-[14px] text-ink-faint">
+              <span>
+                {/* The Review board — where the passage is, counted as the reader counts. */}
+                {place ? `Chapter ${String(place.chapterNumber)}, “${place.chapter}” · ` : null}
+                {suggestion.wordCount} words ·{' '}
+                {suggestionStateLabel(suggestion.state, suggestion.request.state)}
+                {suggestion.submittedAt
+                  ? ` · sent ${formatInZone(suggestion.submittedAt, 'dayMonth', timeZone)}`
+                  : null}
+                {/* D-12 (item 6.7) — changed after it was sent, and when. */}
+                {suggestion.editedAt
+                  ? ` · edited ${formatInZone(suggestion.editedAt, 'dateTime', timeZone)}`
+                  : null}
+                {' · '}
+              </span>
+              {/* Item 6.11 — its own address, which is permanent (FR-9.4). */}
+              <CopyLink
+                path={`/s/${slug}/help/${requestPublicId}/s/${suggestionPublicId}`}
+                appearance="plain"
+                className="rounded-[8px] px-1.5 font-semibold text-cobalt hover:underline"
+              />
+            </div>
+          </div>
+        </header>
 
         {/* FR-6.2 — the note goes above the prose, where it is read first. */}
         {suggestion.note ? (
-          <p className="mt-4 max-w-measure border-l-2 border-pencil bg-pencil-wash px-4 py-3 text-[14px] leading-relaxed text-ink italic">
-            {suggestion.note}
-          </p>
+          <blockquote className="mt-5 max-w-[860px] rounded-[14px] border border-leaf-edge bg-leaf-tint px-[18px] py-3.5 font-manuscript text-[16px] leading-relaxed text-leaf-ink italic">
+            &ldquo;{suggestion.note}&rdquo; <span className="not-italic">— {name}</span>
+          </blockquote>
         ) : null}
 
-        {/* FR-5.10 — closed without accepting, and still readable. */}
-        {closed ? (
-          <p className="mt-4 text-[13.5px] text-ink-soft">
-            The request was closed without accepting this. It stays here, and on {name}&rsquo;s
-            profile.
+        <div className="mt-4 flex max-w-[860px] flex-col gap-2.5 empty:hidden">
+          {/* FR-5.10 — closed without accepting, and still readable. */}
+          {closed ? (
+            <Notice tone="neutral">
+              The request was closed without accepting this. It stays here, and on {name}&rsquo;s
+              profile.
+            </Notice>
+          ) : null}
+          {suggestion.hidden && !suggestion.redacted ? (
+            <Notice tone="danger">
+              Hidden after a report: it reads as removed to everyone but its writer and the
+              moderators, and it cannot be accepted. Nothing has been deleted.
+            </Notice>
+          ) : null}
+          {/* FR-6.7 — written against text that has since moved. */}
+          {comparison?.isStale && !closed ? (
+            <Notice tone="warning">
+              {suggestion.request.kind === 'CONTINUE'
+                ? 'This was written to follow an earlier version of the section, which has changed since. Accepting it puts it after that version’s text, in place of what has been added since: the comparison below shows exactly what changes.'
+                : 'This was written against an earlier version of the section, which has changed since. Accepting it will replace the current text with this one.'}
+            </Notice>
+          ) : null}
+          {passReason ? (
+            <Notice tone="neutral">
+              {passReason}. It stays here, and on {name}&rsquo;s profile.
+            </Notice>
+          ) : null}
+          {/* Item 8.12 (FR-13.6) — to its writer, once it is in the story. */}
+          {proofRevisionId ? (
+            <Notice tone="success">
+              <Link href={`/proof/${proofRevisionId}`} className={noticeLinkClass}>
+                Proof that you wrote this
+              </Link>
+            </Notice>
+          ) : null}
+        </div>
+
+        {comparison ? (
+          <DecisionPanel
+            suggestionId={suggestion.id}
+            state={suggestion.state}
+            comparison={comparison}
+            contributorName={name}
+            // A closed request takes no decision until it is opened again.
+            canDecide={permissions.canOpenRequest && !closed}
+            continues={suggestion.request.kind === 'CONTINUE'}
+            headRevisionId={comparison.headRevisionId}
+            backHref={backHref}
+            storyHref={place?.path ?? `/s/${slug}`}
+            place={place}
+            credit={credit}
+            requestOpen={requestOpen}
+            passReason={passReason}
+          />
+        ) : (
+          <p className="mt-6 max-w-measure font-manuscript text-[17px] leading-relaxed text-ink-faint italic">
+            {suggestion.contentText}
           </p>
-        ) : null}
+        )}
 
-        {suggestion.hidden && !suggestion.redacted ? (
-          <p className="mt-4 border-l-2 border-crimson bg-paper-sunk px-4 py-3 text-[13.5px] leading-relaxed text-ink">
-            Hidden after a report: it reads as removed to everyone but its writer and the
-            moderators, and it cannot be accepted. Nothing has been deleted.
-          </p>
-        ) : null}
-
-        {/* FR-6.7 — written against text that has since moved. */}
-        {comparison?.isStale && !closed ? (
-          <p className="mt-4 border-l-2 border-ochre bg-ochre-wash px-4 py-3 text-[13.5px] leading-relaxed text-ink">
-            {suggestion.request.kind === 'CONTINUE'
-              ? 'This was written to follow an earlier version of the section, which has changed since. Accepting it puts it after that version’s text, in place of what has been added since: the comparison below shows exactly what changes.'
-              : 'This was written against an earlier version of the section, which has changed since. Accepting it will replace the current text with this one.'}
-          </p>
-        ) : null}
-
-        {suggestion.state === 'PASSED' && suggestion.passReason ? (
-          <p className="mt-4 text-[13.5px] text-ink-soft">
-            {PASS_CHIPS.find((chip) => chip.value === suggestion.passReason)?.label}. It stays here,
-            and on {name}&rsquo;s profile.
-          </p>
-        ) : null}
-
-        {/* Item 8.12 (FR-13.6) — to its writer, once it is in the story. */}
-        {proofRevisionId ? (
-          <p className="mt-4 text-[13.5px]">
-            <Link href={`/proof/${proofRevisionId}`} className="text-pencil hover:underline">
-              Proof that you wrote this
-            </Link>
-          </p>
-        ) : null}
-      </header>
-
-      {comparison ? (
-        <DecisionPanel
-          suggestionId={suggestion.id}
-          state={suggestion.state}
-          comparison={comparison}
-          contributorName={name}
-          // A closed request takes no decision until it is opened again.
-          canDecide={permissions.canOpenRequest && !closed}
-          continues={suggestion.request.kind === 'CONTINUE'}
-          headRevisionId={comparison.headRevisionId}
-          backHref={`/s/${slug}/help/${requestPublicId}`}
-        />
-      ) : (
-        <p className="mt-6 max-w-measure font-manuscript text-[17px] leading-relaxed text-ink-faint italic">
-          {suggestion.contentText}
-        </p>
-      )}
-
-      {/* FR-13.5 — the person deciding on a suggestion is the person best
-          placed to say it should not have been sent. */}
-      <section className="mt-10 border-t border-rule pt-6">
-        <ReportButton targetType="SUGGESTION" targetId={suggestion.id} />
-      </section>
-    </main>
+        {/* FR-13.5 — the person deciding on a suggestion is the person best
+            placed to say it should not have been sent. */}
+        <section className="mt-10 border-t border-rule pt-6">
+          <ReportButton targetType="SUGGESTION" targetId={suggestion.id} />
+        </section>
+      </main>
+    </>
   )
 }

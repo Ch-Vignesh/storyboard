@@ -16,6 +16,61 @@
 }
 
 /*
+ * Phase 16, item C.6 (R-2, decision 0054) — the page the reader reads on:
+ * paper, sepia or night. The root layout puts the choice on <html> as
+ * `data-reading-theme`, from the same cookie, so the page arrives in it. Only
+ * `.reading-page` follows it: the frame around the page, and every other
+ * screen, stay as they are. Each page names its ground and its inks (the
+ * text, a secondary and a faint line, a rule, a link, a request's mark and a
+ * warning), held to 4.5:1 on that ground by packages/ui's contrast.test.ts.
+ */
+.reading-page {
+  --page: var(--color-paper);
+  --page-ink: var(--color-ink);
+  --page-soft: var(--color-ink-soft);
+  --page-faint: var(--color-ink-faint);
+  --page-rule: var(--color-rule);
+  --page-link: var(--color-cobalt-ink);
+  --page-mark: var(--color-marigold-ink);
+  --page-danger: var(--color-vermilion-ink);
+  background-color: var(--page);
+  color: var(--page-ink);
+}
+
+[data-reading-theme='sepia'] .reading-page {
+  --page: var(--color-sepia);
+  --page-ink: var(--color-sepia-ink);
+  --page-soft: var(--color-sepia-soft);
+  --page-faint: var(--color-sepia-faint);
+  --page-rule: var(--color-sepia-rule);
+}
+
+[data-reading-theme='night'] .reading-page {
+  --page: var(--color-night);
+  --page-ink: var(--color-night-ink);
+  --page-soft: var(--color-night-soft);
+  --page-faint: var(--color-night-faint);
+  --page-rule: var(--color-night-rule);
+  --page-link: var(--color-night-link);
+  --page-mark: var(--color-marigold);
+  --page-danger: var(--color-night-danger);
+  color-scheme: dark;
+}
+
+.reading-page .manuscript {
+  color: var(--page-ink);
+}
+
+.reading-page .manuscript blockquote {
+  color: var(--page-soft);
+  border-inline-start-color: var(--page-rule);
+}
+
+.reading-page .manuscript .scene-break::before {
+  color: var(--page-faint);
+}
+
+/*
  * Phase 14, item 7.9 — printed, a story is its text. The chrome is hidden
  * where it is drawn (`print:hidden`); here the page loses its background
  * and the passage marks, the text runs the width of the paper, a heading
@@ -26,11 +81,21 @@
   body {
     background: none;
   }
+  /* Whatever page it is read on, it prints in ink on the paper it is printed on. */
+  [data-reading-theme] .reading-page {
+    --page: transparent;
+    --page-ink: var(--color-ink);
+    --page-soft: var(--color-ink-soft);
+    --page-faint: var(--color-ink-faint);
+    --page-rule: var(--color-rule);
+    box-shadow: none;
+  }
   .manuscript {
     max-width: none;
   }
   .manuscript section {
     background: none !important;
+    box-shadow: none !important;
   }
   [data-chapter-heading] {
     break-after: avoid;
@@ -207,16 +272,16 @@
 }
 
 .skip-link:focus {
-  left: 0.5rem;
-  top: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  background: var(--color-paper);
-  border: 1px solid var(--color-pencil);
+  left: 0.75rem;
+  top: 0.75rem;
+  padding: 0.625rem 1rem;
+  background: var(--color-card);
+  border: 1px solid var(--color-cobalt);
   border-radius: var(--radius-control);
-  color: var(--color-pencil);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-cobalt);
   font-size: 14px;
-  outline: 2px solid var(--color-pencil);
-  outline-offset: 2px;
+  font-weight: 600;
 }
 
 /* A focused control must never sit under the sticky header (WCAG 2.2 AA,

@@ -34,25 +34,15 @@ export default async function ComparePage({ params, searchParams }: Params) {
   const { versions } = await caller.version.list({ storyboardId: storyboard.id })
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {storyboard.title}
-        </Link>
-        <span className="mx-1.5">·</span>
-        <Link href={`/s/${slug}/versions`} className="hover:text-ink hover:underline">
-          Versions
-        </Link>
-      </nav>
-
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">
+    <main id="main" tabIndex={-1} className="max-w-5xl py-8 lg:py-10">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Compare versions
       </h1>
 
       {versions.length < 2 ? (
         <p className="mt-6 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
           {storyboard.title} has one version. Start another from the{' '}
-          <Link href={`/s/${slug}/versions`} className="text-pencil hover:underline">
+          <Link href={`/s/${slug}/versions`} className="text-cobalt hover:underline">
             versions page
           </Link>{' '}
           and you can compare them here.

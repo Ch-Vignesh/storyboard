@@ -4,7 +4,6 @@ import { cookies } from 'next/headers'
 
 import { TimeZoneCookie } from '@/components/time-zone-cookie'
 import { parseReading, READING_COOKIE, readingVariables } from '@/lib/reading'
-import { SiteFooter } from '@/components/site-footer'
 import { env } from '@/env'
 import { SITE } from '@/lib/metadata'
 import { TRPCReactProvider } from '@/trpc/client'
@@ -59,11 +58,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // NFR-5 (item 7.5) — the reader's type size and line height, set before
-  // anything is drawn, on every page that sets a manuscript.
+  // anything is drawn, on every page that sets a manuscript; and the page the
+  // reader reads on (phase 16, item C.6, R-2), which only `.reading-page` follows.
   const reading = parseReading((await cookies()).get(READING_COOKIE)?.value)
 
   return (
-    <html lang="en" style={readingVariables(reading)}>
+    <html lang="en" data-reading-theme={reading.theme} style={readingVariables(reading)}>
       <body>
         {/* NFR-4 (item 4.8) — one skip link, on every page, to the one `main`
             every page has. The header and a contents rail are a lot to tab past. */}
@@ -74,9 +74,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             and 4 (FR-1.3); server components still read the session directly. */}
         <SessionProvider>
           <TRPCReactProvider>
+            {/* The footer (item 2.6) is drawn by each frame, not here: a
+                guest's in ink, a member's inside the page column beside the
+                sidebar, and none in the editor (phase 16, item B.2). */}
             {children}
-            {/* Item 2.6 — on every page but the editor. */}
-            <SiteFooter />
           </TRPCReactProvider>
         </SessionProvider>
         {/* Item 1.18 — the browser's time zone, for the server's dates. */}

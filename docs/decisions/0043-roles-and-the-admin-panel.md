@@ -3,6 +3,7 @@
 **Date:** 2026-10-18
 **Status:** accepted 2026-10-18; built as milestone 2b of `06-completion-plan.md` (items 2b.1 to 2b.7, all done the same day)
 **Amends:** FR-15.5 (admin screens) and the roles in `01-srs.md` §3.1, which are roles on a story, not on the place
+**Amended by:** 0053 (2026-10-31), which lists every member on People under the exact lookup
 
 ## Why
 

@@ -24,9 +24,11 @@ test('the reader’s typefaces come from this site, and load @deployed', async (
       .map((face) => face.family.replaceAll(/["']/gu, ''))
   })
 
-  // The manuscript's face and the interface's.
+  // The manuscript's face, the interface's, and the headings' (Inkwell,
+  // decision 0054): the reader's title is set in Fraunces (item C.6).
   expect(loaded).toContain('Newsreader')
-  expect(loaded).toContain('Archivo')
+  expect(loaded).toContain('Plus Jakarta Sans')
+  expect(loaded).toContain('Fraunces')
   expect(fonts.length).toBeGreaterThan(0)
   const here = new URL(page.url()).origin
   for (const url of fonts) expect(new URL(url).origin, url).toBe(here)

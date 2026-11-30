@@ -3,16 +3,23 @@ import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
 
 import { writtenWhilePrivate } from '@/lib/authz'
-import { PUBLICLY_LISTED } from '@/lib/authz/guard'
+import { authoredStoryboardsWhere, PUBLICLY_LISTED } from '@/lib/authz/guard'
 import { logger } from '@/lib/logger'
-import { PROFILE_LISTS, USERNAME_CHARS } from '@/lib/schemas/constants'
+import { HOME_CALENDAR_DAYS, PROFILE_LISTS, USERNAME_CHARS } from '@/lib/schemas/constants'
+import { closesByItselfOn } from '@/lib/schemas/help'
 import { formatInZone, timeZoneFromHeaders } from '@/lib/time-zone'
 import { activityCalendar } from '@/server/activity'
 import { HIDDEN_TEXT } from '@/server/hidden'
 import { mainDraftOwnShares } from '@/server/own-share'
 import { placeKey, placesInMainDrafts } from '@/server/places'
 
-import { activeProcedure, actorFrom, createTRPCRouter, publicProcedure } from '../init'
+import {
+  activeProcedure,
+  actorFrom,
+  createTRPCRouter,
+  protectedProcedure,
+  publicProcedure,
+} from '../init'
 
 /**
  * Profiles (FR-9.3, FR-9.4, FR-9.6).
@@ -379,6 +386,43 @@ export const profileRouter = createTRPCRouter({
       canTogglePassed: isSelf,
       passedIsPublic: user.showPassedWork,
       calendar,
+    }
+  }),
+
+  /**
+   * Phase 16, item C.4 — the counts Home leads with, for the person signed in
+   * (decision 0054: a number is shown only where the data behind it exists).
+   * Passages and ideas are counted by the profile's own rule (`ownCredits`),
+   * so Home and the profile never disagree; requests are the open ones on the
+   * stories they write, with the soonest to close by itself (decision 0050);
+   * the calendar is the profile's, cut to the last twenty weeks.
+   */
+  homeStats: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id
+    const theirs = ownCredits(userId)
+    const [passages, passageStories, ideas, open, calendar] = await Promise.all([
+      ctx.db.credit.count({ where: { ...theirs, type: 'PROSE' } }),
+      ctx.db.credit.groupBy({ by: ['storyboardId'], where: { ...theirs, type: 'PROSE' } }),
+      ctx.db.credit.count({ where: { ...theirs, type: 'IDEA' } }),
+      ctx.db.contributionRequest.findMany({
+        where: {
+          state: { in: ['OPEN', 'ANSWERED'] },
+          storyboard: authoredStoryboardsWhere(userId),
+        },
+        select: { openedAt: true, storyboard: { select: { isSeed: true } } },
+        orderBy: { openedAt: 'asc' },
+      }),
+      activityCalendar(ctx.db, userId, new Date(), timeZoneFromHeaders(ctx.headers)),
+    ])
+    return {
+      passages,
+      passageStories: passageStories.length,
+      ideas,
+      openOnMine: open.length,
+      /** When the first of them closes by itself, unless something happens first. */
+      nextClosesAt:
+        open.map((request) => closesByItselfOn(request)).find((day) => day !== null) ?? null,
+      calendar: calendar.slice(-HOME_CALENDAR_DAYS),
     }
   }),
 

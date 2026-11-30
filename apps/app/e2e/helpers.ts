@@ -64,10 +64,9 @@ export function readVerificationLink(email: string): Promise<string> {
   return readEmailedLink(email, '/verify')
 }
 
-/** Sign up, verify, and complete both onboarding steps. Leaves you signed in. */
-export async function signUpAndOnboard(page: Page): Promise<{ email: string; username: string }> {
+/** Sign up and verify. Ends signed in, on the first onboarding step. */
+export async function signUp(page: Page): Promise<{ email: string }> {
   const email = newEmail()
-  const username = uniqueUsername()
 
   await page.goto('/signup')
   await page.getByLabel('Email').fill(email)
@@ -79,6 +78,14 @@ export async function signUpAndOnboard(page: Page): Promise<{ email: string; use
   await page.getByRole('button', { name: /set password/i }).click()
 
   await expect(page).toHaveURL(/\/onboarding\/username/)
+  return { email }
+}
+
+/** Sign up, verify, and complete both onboarding steps. Leaves you signed in. */
+export async function signUpAndOnboard(page: Page): Promise<{ email: string; username: string }> {
+  const { email } = await signUp(page)
+  const username = uniqueUsername()
+
   await page.getByLabel('Username').fill(username)
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: /take this name/i }).click()
@@ -87,10 +94,14 @@ export async function signUpAndOnboard(page: Page): Promise<{ email: string; use
   for (const genre of ['Literary fiction', 'Fantasy', 'Horror']) {
     await page.getByRole('button', { name: genre, exact: true }).click()
   }
-  // FR-13.4 (item 2.3) — the rules are read, and ticked, before Finish.
+  // FR-13.4 (item 2.3) — the rules are read, and ticked, before Finish: the
+  // step after the genres since phase 16, item C.3.
+  await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('checkbox', { name: /community rules/i }).check()
   await page.getByRole('button', { name: /finish/i }).click()
-  await expect(page.getByRole('heading', { name: /your dashboard/i })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/iu }),
+  ).toBeVisible()
 
   return { email, username }
 }
@@ -105,13 +116,27 @@ export function storyPath(page: Page): string {
   return match[0]
 }
 
+/**
+ * Phase 16, item C.6 — on the reader, everything past the Reader board's row
+ * (Versions, Contents, Co-authors, Settings, Take it out, Ask for help, Your
+ * own version, Report this story) is behind More, at every width.
+ */
+export async function openReaderMore(page: Page): Promise<void> {
+  const more = page.locator('header').first().getByRole('button', { name: 'More' })
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+}
+
 /** Signs an existing account in through the real form. */
 export async function signIn(page: Page, email: string, password = PASSWORD): Promise<void> {
   await page.goto('/signin')
   // Item 3.11 — a browser still signed in is sent away from /signin. Leave
-  // first, from the header, and come back to the form.
+  // first, from the sidebar, and come back to the form. At phone width the
+  // sidebar is behind Menu (phase 16, item B.1).
   if (!page.url().includes('/signin')) {
-    await page.getByRole('button', { name: 'Sign out' }).first().click()
+    const signOut = page.getByRole('button', { name: 'Sign out' }).first()
+    if (!(await signOut.isVisible())) await page.getByRole('button', { name: 'Menu' }).click()
+    await signOut.click()
     await expect(page).toHaveURL(/\/signin/u)
   }
   await page.getByLabel('Email').fill(email)
@@ -181,6 +206,18 @@ export function passage(opening: string): string[] {
 }
 
 /**
+ * Phase 16, item C.8 — the composer's Send, the question it asks first, and
+ * the way back from "Sent" (the Composer board). Ends on the request.
+ */
+export async function sendFromComposer(page: Page): Promise<void> {
+  const send = page.getByRole('button', { name: /send this to the author/i })
+  await expect(send).toBeEnabled()
+  await send.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Send it', exact: true }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Back to the request' }).click()
+}
+
+/**
  * Whoever `page` is signed in as writes a suggestion on the request at
  * `requestPath` and sends it. Ends back on the request, waiting on the author.
  */
@@ -193,9 +230,7 @@ export async function sendSuggestion(page: Page, requestPath: string): Promise<v
   await page.keyboard.press('Delete')
   await writeInEditor(page, passage('She did not write the ship down that morning.'))
   await page.getByLabel(/a note to the author/i).fill('Made the omission the event.')
-  const send = page.getByRole('button', { name: /send this to the author/i })
-  await expect(send).toBeEnabled()
-  await send.click()
+  await sendFromComposer(page)
   await expect(page).toHaveURL(new RegExp(`${requestPath.replaceAll('/', '\\/')}$`, 'u'))
   await expect(page.getByText(/waiting on the author/i)).toBeVisible()
 }

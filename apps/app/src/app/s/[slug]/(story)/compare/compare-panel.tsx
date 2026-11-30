@@ -19,9 +19,9 @@ type VersionOption = { id: string; name: string; isMain: boolean }
  */
 const STATE_COPY = {
   same: { label: 'Unchanged', className: 'text-ink-faint' },
-  changed: { label: 'Rewritten', className: 'text-ochre' },
-  added: { label: 'Only here', className: 'text-moss' },
-  removed: { label: 'Not here', className: 'text-crimson' },
+  changed: { label: 'Rewritten', className: 'text-marigold-ink' },
+  added: { label: 'Only here', className: 'text-leaf-ink' },
+  removed: { label: 'Not here', className: 'text-vermilion-ink' },
 } as const
 
 export function ComparePanel({
@@ -51,7 +51,7 @@ export function ComparePanel({
   return (
     <div className="mt-8">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1.5 text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+        <label className="flex flex-col gap-1.5 text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
           This one
           <Select value={baseVersionId} onChange={(event) => setBase(event.target.value)}>
             {versions.map((version) => (
@@ -63,7 +63,7 @@ export function ComparePanel({
           </Select>
         </label>
         <span className="pb-2 text-[13px] text-ink-faint">against</span>
-        <label className="flex flex-col gap-1.5 text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+        <label className="flex flex-col gap-1.5 text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
           That one
           <Select value={targetVersionId} onChange={(event) => setTarget(event.target.value)}>
             {versions.map((version) => (
@@ -83,7 +83,7 @@ export function ComparePanel({
       ) : comparison.isPending ? (
         <p className="mt-6 text-[14.5px] text-ink-faint">Reading both drafts…</p>
       ) : comparison.error ? (
-        <p role="alert" className="mt-6 text-[14.5px] text-crimson">
+        <p role="alert" className="mt-6 text-[14.5px] text-vermilion-ink">
           {comparison.error.message}
         </p>
       ) : comparison.data ? (
@@ -94,14 +94,18 @@ export function ComparePanel({
             {nameOfVersion(baseVersionId)} · {comparison.data.stats.same} unchanged
           </p>
 
-          <ul className="mt-5 divide-y divide-rule border-y border-rule">
+          <ul className="mt-5 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
             {comparison.data.rows.map((row) => {
               const copy = STATE_COPY[row.state]
               return (
                 <li key={row.lineageId} className="py-3 text-[14px]">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 truncate text-ink">{row.title}</span>
-                    <span className="flex shrink-0 items-baseline gap-3">
+                  {/* Wraps on a phone, so the name keeps its words rather than
+                      being cut to nothing beside the counts (phase 16, item D.5). */}
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <span className="min-w-0 flex-[1_1_10rem] [overflow-wrap:anywhere] text-ink">
+                      {row.title}
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="text-[12.5px] text-ink-faint tabular-nums">
                         {row.baseWords.toLocaleString('en-GB')} →{' '}
                         {row.targetWords.toLocaleString('en-GB')}
@@ -114,7 +118,7 @@ export function ComparePanel({
                       {row.state === 'changed' && row.baseRevisionId && row.targetRevisionId ? (
                         <button
                           type="button"
-                          className="text-[12.5px] text-pencil hover:underline"
+                          className="text-[12.5px] text-cobalt hover:underline"
                           aria-expanded={open === row.lineageId}
                           onClick={() => setOpen(open === row.lineageId ? null : row.lineageId)}
                         >
@@ -138,7 +142,7 @@ export function ComparePanel({
 
           <p className="mt-6 text-[13px] text-ink-faint">
             Open a section in either version to read it in full, or its{' '}
-            <Link href={`/s/${slug}/versions`} className="text-pencil hover:underline">
+            <Link href={`/s/${slug}/versions`} className="text-cobalt hover:underline">
               versions page
             </Link>{' '}
             to make one the main draft.

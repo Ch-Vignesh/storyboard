@@ -12,7 +12,7 @@ test('a screenwriter writes a scene, element by element', async ({ page }) => {
 
   await page.goto('/new')
   await page.getByLabel('Title').fill('Harbour lights')
-  await page.getByLabel('What is it?').selectOption('SCREENPLAY')
+  await page.getByRole('radio', { name: /^Screenplay\b/u }).check()
   await page.getByRole('button', { name: 'Thriller', exact: true }).click()
   await page.getByRole('button', { name: /create and start writing/i }).click()
   await expect(page).toHaveURL(/\/s\/harbour-lights-/)

@@ -1,6 +1,8 @@
 'use client'
 
+import { cn } from '@storyboard/ui/cn'
 import { Button } from '@storyboard/ui/components/button'
+import { Chip } from '@storyboard/ui/components/chip'
 import { Input } from '@storyboard/ui/components/input'
 import { Label } from '@storyboard/ui/components/label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -103,19 +105,29 @@ export function VersionsPanel({
   return (
     <div className="mt-8">
       {error ? (
-        <p role="alert" className="mb-4 text-[13px] text-crimson">
+        <p role="alert" className="mb-4 text-[13px] text-vermilion-ink">
           {error}
         </p>
       ) : null}
 
-      <ul aria-label="Versions" className="divide-y divide-rule border-y border-rule">
+      {/* Phase 16, item C.13 — the StoryTools board: a card for each version,
+          the main draft's ringed in cobalt. */}
+      <ul aria-label="Versions" className="grid gap-4 md:grid-cols-2">
         {versions.map((version) => (
-          <li key={version.id} className="py-4">
-            <div className="flex items-baseline justify-between gap-4">
+          <li
+            key={version.id}
+            className={cn(
+              'min-w-0 rounded-card border bg-card p-5 shadow-card',
+              version.isMain
+                ? 'border-cobalt shadow-[0_0_0_3px_rgb(42_75_215/0.12)]'
+                : 'border-rule',
+            )}
+          >
+            <div>
               <div className="min-w-0">
                 {renaming === version.id ? (
                   <form
-                    className="flex items-end gap-2"
+                    className="flex flex-wrap items-end gap-2"
                     onSubmit={(event) => {
                       event.preventDefault()
                       const name = renameTo.trim()
@@ -148,24 +160,22 @@ export function VersionsPanel({
                   </form>
                 ) : (
                   <>
-                    <p className="text-[15px] text-ink">
+                    <Chip tone={version.isMain ? 'cobalt' : 'plum'} size="sm">
+                      {version.isMain ? 'Main draft' : 'Alternate'}
+                    </Chip>
+                    <p className="mt-3 font-display text-[22px] leading-tight font-semibold tracking-[-0.015em] break-words">
                       <Link
                         href={
                           version.isMain
                             ? `/s/${slug}`
                             : `/s/${slug}?version=${encodeURIComponent(version.id)}`
                         }
-                        className="text-pencil hover:underline"
+                        className="text-ink no-underline underline-offset-4 hover:text-cobalt hover:underline"
                       >
                         {version.name}
                       </Link>
-                      {version.isMain ? (
-                        <span className="ml-2 border border-moss/40 bg-moss-wash px-1.5 py-0.5 text-[11px] tracking-wide text-moss uppercase">
-                          Main draft
-                        </span>
-                      ) : null}
                     </p>
-                    <p className="mt-1 text-[12.5px] text-ink-faint">
+                    <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">
                       {version.chapters} {version.chapters === 1 ? 'chapter' : 'chapters'}
                       {' · '}
                       <span className="tabular-nums">
@@ -179,39 +189,51 @@ export function VersionsPanel({
                 )}
               </div>
 
-              {canEdit && renaming !== version.id ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  {!version.isMain ? (
+              {renaming !== version.id && (canEdit || (!version.isMain && main)) ? (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {canEdit && !version.isMain ? (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="primary"
                       onClick={() => setConfirmPromote(version.id)}
                       disabled={promote.isPending}
                     >
                       Make main draft
                     </Button>
                   ) : null}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setRenaming(version.id)
-                      setRenameTo(version.name)
-                    }}
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setCreatingFrom(version.id)
-                      setNewName('')
-                    }}
-                  >
-                    Start another from this
-                  </Button>
-                  {!version.isMain ? (
+                  {canEdit ? (
+                    <>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setRenaming(version.id)
+                          setRenameTo(version.name)
+                        }}
+                      >
+                        Rename
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setCreatingFrom(version.id)
+                          setNewName('')
+                        }}
+                      >
+                        Start another from this
+                      </Button>
+                    </>
+                  ) : null}
+                  {/* FR-7.5 — this one against the main draft. */}
+                  {!version.isMain && main ? (
+                    <Button asChild size="sm">
+                      <Link
+                        href={`/s/${slug}/compare?a=${encodeURIComponent(main.id)}&b=${encodeURIComponent(version.id)}`}
+                      >
+                        Compare
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {canEdit && !version.isMain ? (
                     <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(version.id)}>
                       Delete
                     </Button>
@@ -222,12 +244,12 @@ export function VersionsPanel({
 
             {/* FR-10.2 — promotion keeps the old main. Say so before, not after. */}
             {confirmPromote === version.id ? (
-              <div className="mt-3 border-l-2 border-pencil bg-pencil-wash/40 py-2 pl-4">
+              <div className="mt-4 rounded-[14px] border border-cobalt-wash bg-cobalt-tint px-4 py-3">
                 <p className="text-[13.5px] leading-relaxed text-ink">
                   Make {version.name} the main draft? {main ? main.name : 'The current main draft'}{' '}
                   stays here as an alternate — nothing is lost, and you can swap back.
                 </p>
-                <div className="mt-2.5 flex items-center gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="primary"
@@ -244,15 +266,15 @@ export function VersionsPanel({
             ) : null}
 
             {confirmDelete === version.id ? (
-              <div className="mt-3 border-l-2 border-crimson bg-paper-sunk py-2 pl-4">
+              <div className="mt-4 rounded-[14px] border border-vermilion-edge bg-vermilion-wash/50 px-4 py-3">
                 <p className="text-[13.5px] leading-relaxed text-ink">
                   Delete {version.name}? The writing in it stays in everyone&rsquo;s history and
                   credits, but this draft will no longer be listed.
                 </p>
-                <div className="mt-2.5 flex items-center gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="destructive"
+                    variant="danger"
                     disabled={remove.isPending}
                     onClick={() => remove.mutate({ versionId: version.id })}
                   >
@@ -267,7 +289,7 @@ export function VersionsPanel({
 
             {creatingFrom === version.id ? (
               <form
-                className="mt-3 flex items-end gap-2 border-l-2 border-rule pl-4"
+                className="mt-4 flex flex-wrap items-end gap-2 rounded-[14px] bg-mist p-3"
                 onSubmit={(event) => {
                   event.preventDefault()
                   const name = newName.trim()
@@ -309,10 +331,8 @@ export function VersionsPanel({
 
       {/* FR-10.2 (item 7.10) — "records the swap in storyboard history". */}
       {events.length > 0 ? (
-        <section className="mt-10 border-t border-rule pt-6">
-          <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
-            Which draft was the main one
-          </h2>
+        <section className="mt-4 rounded-card border border-rule bg-card p-5 shadow-card">
+          <h2 className="text-[15px] font-bold text-ink">Which draft was the main one</h2>
           <ol aria-label="Which draft was the main one" className="mt-3 space-y-2.5">
             {events.map((event) => (
               <li key={event.id} className="text-[13.5px] leading-relaxed text-ink-soft">
@@ -333,7 +353,7 @@ export function VersionsPanel({
       {/* FR-7.5 — two versions side by side, once there are two. */}
       {versions.length > 1 ? (
         <p className="mt-6 text-[13px] text-ink-faint">
-          <Link href={`/s/${slug}/compare`} className="text-pencil hover:underline">
+          <Link href={`/s/${slug}/compare`} className="text-cobalt hover:underline">
             Compare two versions
           </Link>{' '}
           to see what changed between them.

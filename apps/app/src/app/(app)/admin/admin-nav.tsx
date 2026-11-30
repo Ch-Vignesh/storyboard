@@ -1,32 +1,58 @@
 'use client'
 
-import Link from '@/components/link'
+import { cn } from '@storyboard/ui/cn'
 import { usePathname } from 'next/navigation'
 
+import Link from '@/components/link'
+
 /**
- * Decision 0043 (item 2b.7) — the panel's screens, down the side, with the
- * current one marked for the ear as for the eye.
+ * Decision 0043 (item 2b.7) — the panel's screens, with the current one
+ * marked for the ear as for the eye; on the ink of the Admin board's own
+ * sidebar since phase 16, item C.17, the reports waiting counted beside
+ * Reports. The sidebar and the phone's menu draw this same list.
  */
-export function AdminNav({ screens }: { screens: ReadonlyArray<{ href: string; label: string }> }) {
+export function AdminNav({
+  screens,
+  waiting,
+  onNavigate,
+}: {
+  screens: ReadonlyArray<{ href: string; label: string }>
+  /** Open reports, for whoever may open Reports; nothing otherwise. */
+  waiting: number | null
+  onNavigate?: () => void
+}) {
   const pathname = usePathname()
+  const here = (href: string) =>
+    href === '/admin' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+
   return (
-    <nav aria-label="Admin screens" className="sm:w-40 sm:shrink-0">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] sm:flex-col sm:gap-y-1.5">
-        {screens.map((screen) => {
-          const current = pathname === screen.href
-          return (
-            <li key={screen.href}>
-              <Link
-                href={screen.href}
-                aria-current={current ? 'page' : undefined}
-                className={current ? 'font-medium text-ink' : 'text-ink-soft hover:text-ink'}
-              >
-                {screen.label}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
+    <ul className="flex flex-col gap-0.5">
+      {screens.map((screen) => {
+        const current = here(screen.href)
+        return (
+          <li key={screen.href}>
+            <Link
+              href={screen.href}
+              aria-current={current ? 'page' : undefined}
+              onClick={onNavigate}
+              className={cn(
+                'flex min-h-[42px] items-center justify-between gap-3 rounded-[10px] px-3 text-[14px] font-semibold no-underline transition-colors',
+                current
+                  ? 'bg-frame-active text-white hover:text-white'
+                  : 'text-frame-ink hover:bg-frame-raised hover:text-white',
+              )}
+            >
+              {screen.label}
+              {screen.href === '/admin/reports' && waiting ? (
+                <span className="text-[12px] font-bold text-marigold tabular-nums">
+                  {waiting}
+                  <span className="sr-only"> waiting</span>
+                </span>
+              ) : null}
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

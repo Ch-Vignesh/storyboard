@@ -1,6 +1,8 @@
 'use client'
 
 import { Button } from '@storyboard/ui/components/button'
+import { Chip, type ChipTone } from '@storyboard/ui/components/chip'
+import { EmptyState } from '@storyboard/ui/components/empty-state'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import type { inferRouterOutputs } from '@trpc/server'
 
@@ -19,6 +21,13 @@ const TYPE_LABELS = {
   IDEA: 'an idea that helped',
   COAUTHOR: 'co-author',
 } as const
+
+/** Phase 16, item C.15 — each kind's chip: accepted words in leaf, an idea in marigold. */
+const TYPE_TONES: Record<keyof typeof TYPE_LABELS, ChipTone> = {
+  PROSE: 'leaf',
+  IDEA: 'marigold',
+  COAUTHOR: 'plum',
+}
 
 /**
  * FR-9.3 — the feed of accepted work, with an excerpt and a link to where it
@@ -58,65 +67,76 @@ export function ContributionFeed({
 
   if (credits.length === 0) {
     return (
-      <p className="mt-4 text-[14px] leading-relaxed text-ink-soft">
+      <EmptyState>
         Nothing yet. Contributions appear here when an author accepts a suggestion, or marks an idea
         as having helped.
-      </p>
+      </EmptyState>
     )
   }
 
   return (
     <>
-      <ul className="mt-4 space-y-5">
+      <ul className="divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card">
         {credits.map((credit) => (
-          <li key={credit.id} className="border-l-2 border-rule py-1 pl-4">
-            <p className="text-[13px] text-ink-faint">
-              <Link href={credit.where.path} className="text-pencil hover:underline">
-                {credit.storyboard.title}
-              </Link>
-              {credit.where.chapterNumber && credit.where.sectionNumber
-                ? ` · chapter ${String(credit.where.chapterNumber)}, section ${String(credit.where.sectionNumber)}`
-                : ''}
-              {' · '}
+          <li
+            key={credit.id}
+            className="flex flex-wrap items-start gap-x-3.5 gap-y-2 px-4 py-4 sm:px-5"
+          >
+            {/* Principle 1.3.3 — the record outlives the text, and says so. */}
+            <Chip tone={credit.isLive ? TYPE_TONES[credit.type] : 'neutral'} size="sm">
               {TYPE_LABELS[credit.type]}
-              {' · '}
-              <time dateTime={credit.createdAt.toISOString()}>
-                {formatInZone(credit.createdAt, 'long', timeZone)}
-              </time>
-            </p>
-            {credit.suggestion?.contentText || credit.idea?.body ? (
-              <p className="mt-1.5 max-w-measure font-manuscript text-[15px] leading-relaxed text-ink">
-                {excerptOf(credit.suggestion?.contentText ?? credit.idea?.body)}
-              </p>
-            ) : null}
-            {/* Principle 1.3.3 — the record outlives the text. */}
-            {!credit.isLive ? (
-              <p className="mt-1.5 text-[12.5px] text-ink-faint">
-                This writing is no longer in the main draft. The contribution stands.
-              </p>
-            ) : null}
-            {/* Item 8.12 (FR-13.6) — the record anyone can check, to its writer. */}
-            {credit.proofRevisionId ? (
-              <p className="mt-1.5 text-[12.5px]">
+            </Chip>
+            <div className="min-w-0 flex-[1_1_240px]">
+              <p>
                 <Link
-                  href={`/proof/${credit.proofRevisionId}`}
-                  className="text-pencil hover:underline"
+                  href={credit.where.path}
+                  className="font-bold break-words text-ink no-underline hover:text-cobalt hover:underline"
                 >
-                  Proof that you wrote this
+                  {credit.storyboard.title}
                 </Link>
               </p>
-            ) : null}
-            {isSelf ? (
-              <EraseCredit creditId={credit.id} storyboardTitle={credit.storyboard.title} />
-            ) : null}
+              <p className="mt-0.5 text-[13px] text-ink-soft">
+                {credit.where.chapterNumber && credit.where.sectionNumber
+                  ? `Chapter ${String(credit.where.chapterNumber)}, section ${String(credit.where.sectionNumber)} · `
+                  : ''}
+                <time dateTime={credit.createdAt.toISOString()}>
+                  {formatInZone(credit.createdAt, 'long', timeZone)}
+                </time>
+              </p>
+              {credit.suggestion?.contentText || credit.idea?.body ? (
+                <p className="mt-1.5 max-w-measure font-manuscript text-[15px] leading-relaxed text-ink">
+                  {excerptOf(credit.suggestion?.contentText ?? credit.idea?.body)}
+                </p>
+              ) : null}
+              {/* Principle 1.3.3 — the record outlives the text. */}
+              {!credit.isLive ? (
+                <p className="mt-1.5 text-[12.5px] text-ink-faint">
+                  This writing is no longer in the main draft. The contribution stands.
+                </p>
+              ) : null}
+              {/* Item 8.12 (FR-13.6) — the record anyone can check, to its writer. */}
+              {credit.proofRevisionId ? (
+                <p className="mt-1.5 text-[12.5px]">
+                  <Link
+                    href={`/proof/${credit.proofRevisionId}`}
+                    className="text-cobalt hover:underline"
+                  >
+                    Proof that you wrote this
+                  </Link>
+                </p>
+              ) : null}
+              {isSelf ? (
+                <EraseCredit creditId={credit.id} storyboardTitle={credit.storyboard.title} />
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>
 
       {feed.hasNextPage ? (
-        <div className="mt-5">
+        <div className="mt-[18px] text-center">
           <Button
-            size="sm"
+            variant="ghost"
             disabled={feed.isFetchingNextPage}
             onClick={() => void feed.fetchNextPage()}
           >

@@ -1,9 +1,22 @@
 /*
- * Storyboard design tokens (docs/02-architecture.md section 9) as a Tailwind v4 theme.
+ * Draftboard's design tokens — Inkwell (decision 0054) — as a Tailwind v4 theme.
  *
- * Paper, ink and blue pencil. There is no dark mode in v1: the paper surface is
- * the identity of the product. Radius is 3px on controls and 0 on the page
- * surface. One shadow token, used only by margin cards that overlap the page edge.
+ * Deep ink for the frame, white cards on a cool desk, a warm white page for
+ * the manuscript. Cobalt marks what can be done, marigold where someone is
+ * stuck, plum "write what comes next", leaf what was kept, vermilion removals
+ * and deleting. Each colour that carries meaning comes in up to five shades,
+ * named for their job rather than their lightness:
+ *
+ *   - the colour itself is the fill: a button, a dot, a badge, a rule;
+ *   - `-deep` is the fill when it is pressed or pointed at;
+ *   - `-ink` is the shade dark enough to be read as text on white, on the
+ *     desk and on its own wash (a fill is never used as text where it fails
+ *     4.5:1 — marigold on white is 2:1);
+ *   - `-wash` is a chip's or a highlight's ground;
+ *   - `-tint` and `-edge` are a notice's ground and border.
+ *
+ * `contrast.test.ts` holds every text-on-ground pair the system uses to WCAG
+ * 2.2 AA, so a value changed here and not checked fails the build.
  *
  * Apps import this file once from their own globals.css. The @source line lets
  * Tailwind see class names used inside the components of this package.
@@ -12,63 +25,123 @@
 @source '../';
 
 @theme {
-  /* palette */
-  --color-paper: #fbfbf9; /* cool laser paper, not cream */
-  --color-paper-sunk: #f2f2ee; /* rails, wells */
-  --color-ink: #11202b; /* blue-black, manuscript text */
-  --color-ink-soft: #55636d; /* secondary */
-  /* Metadata. Dark enough to clear 4.5:1 on paper — at #8a949c it was 2.98:1,
-     which is a WCAG 1.4.3 failure on every timestamp and byline in the product
-     (NFR-4). Still the faintest of the three inks: 4.54:1 against ink-soft's
-     5.98:1 and ink's 15.4:1, so the hierarchy reads as it did. */
-  --color-ink-faint: #6b757d;
-  --color-rule: #dfe0da; /* hairlines */
-  --color-pencil: #2b5ca8; /* blue pencil: links, insertions, primary action */
-  --color-pencil-deep: #244e90; /* pencil, pressed */
-  --color-pencil-wash: #e8eef7;
-  --color-ochre: #a8571b; /* stuck points, open requests */
-  --color-ochre-wash: #f7eee4;
-  --color-moss: #2e6b4f; /* accepted */
-  --color-moss-deep: #255a41;
-  --color-moss-wash: #e6f0ea;
-  --color-crimson: #8c2b2b; /* deletions in comparison only */
+  /* ink, for text */
+  --color-ink: #161a33;
+  --color-ink-soft: #4a5072; /* secondary text */
+  --color-ink-faint: #5e6488; /* metadata: 5.8:1 on white, 5.2:1 on the desk */
+
+  /* surfaces */
+  --color-desk: #f3f4f8; /* the page behind everything */
+  --color-card: #ffffff; /* cards, fields, menus */
+  --color-paper: #fffefb; /* the manuscript's page */
+  --color-well: #f7f8fb; /* a sunk area inside a card */
+  --color-mist: #eceef5; /* a neutral chip, a pointed-at row */
+  --color-rule: #e3e5ee; /* hairlines and card borders */
+  --color-rule-strong: #d6d9e6; /* the border of a field or a secondary button */
+  --color-rule-soft: #eceef4; /* a divider inside a card */
+  --color-track: #c4c9dc; /* a switch turned off; the empty part of a meter */
+
+  /* cobalt: actions, links, focus, "rewrite this" */
+  --color-cobalt: #2a4bd7;
+  --color-cobalt-deep: #2140c2;
+  --color-cobalt-ink: #2440b8;
+  --color-cobalt-wash: #e6ecff;
+  --color-cobalt-tint: #f5f7ff;
+
+  /* marigold: stuck points, badges, "help me think" */
+  --color-marigold: #f2a22c;
+  --color-marigold-deep: #e8941a;
+  --color-marigold-ink: #8a4a05;
+  --color-marigold-wash: #fff0d6;
+  --color-marigold-tint: #fff8ec;
+  --color-marigold-edge: #f4ddb4;
+
+  /* plum: "write what comes next" */
+  --color-plum: #7a4bc2;
+  --color-plum-ink: #5b34a0;
+  --color-plum-wash: #efe7fb;
+
+  /* leaf: accepted, credited, additions in a comparison */
+  --color-leaf: #128259; /* the prototype's #138A5E, one step darker so white type on it passes */
+  --color-leaf-deep: #0f7650;
+  --color-leaf-ink: #0d6b47;
+  --color-leaf-wash: #ddf5ea;
+  --color-leaf-tint: #eef9f3;
+  --color-leaf-edge: #bfe6d3;
+  --color-leaf-glow: #7be0b4; /* leaf on the ink frame: a count of accepted work (the Profile board) */
+
+  /* vermilion: removals in a comparison, and deleting. Nothing else. */
+  --color-vermilion: #d64045;
+  --color-vermilion-deep: #c0343a; /* white type on #D64045 is 4.49:1; on this, 5.5:1 */
+  --color-vermilion-ink: #a3262b;
+  --color-vermilion-wash: #fde8e8;
+  --color-vermilion-edge: #f1c3c5;
+
+  /* the ink frame: the sidebar, hero bands, the footer */
+  --color-frame-raised: #232849; /* a row pointed at */
+  --color-frame-active: #2a3060; /* the current page */
+  --color-frame-rule: #2a2f55;
+  --color-frame-ink: #b8bcd6; /* text on the frame */
+  --color-frame-faint: #8c91b5; /* a label on the frame */
+  --color-frame-soft: #c9cce0; /* a paragraph on the frame */
+
+  /* the reader's other two pages (R-2): paper is the paper above, read in the
+     inks above; sepia and night carry inks of their own. Only the reader's
+     page follows the choice (`.reading-page`, apps/app). */
+  --color-sepia: #f6ecd9;
+  --color-sepia-ink: #3b2b18;
+  --color-sepia-soft: #5b4630;
+  --color-sepia-faint: #6e5839;
+  --color-sepia-rule: #e4d3b4;
+  --color-night: #161a33;
+  --color-night-ink: #e4e6f2;
+  --color-night-soft: #c9cce0;
+  --color-night-faint: #9ca1c4;
+  --color-night-rule: #2f355e;
+  --color-night-link: #a9b8ff; /* cobalt is 2.6:1 on night */
+  --color-night-danger: #ff9ea2;
+
+  /* for people and covers only: an avatar's ground, a story cover's colour.
+     White type on each clears 4.5:1. */
+  --color-rose: #c2416b;
+  --color-teal: #0e7c86;
+  --color-amber: #a3570a;
+  --color-dusk: #232742;
+
   --color-white: #ffffff;
 
-  /* semantic aliases (shadcn/ui vocabulary, mapped onto the palette) */
-  --color-background: var(--color-paper);
-  --color-foreground: var(--color-ink);
-  --color-card: var(--color-paper);
-  --color-card-foreground: var(--color-ink);
-  --color-popover: var(--color-paper);
-  --color-popover-foreground: var(--color-ink);
-  --color-primary: var(--color-pencil);
-  --color-primary-foreground: var(--color-white);
-  --color-secondary: var(--color-paper-sunk);
-  --color-secondary-foreground: var(--color-ink);
-  --color-muted: var(--color-paper-sunk);
-  --color-muted-foreground: var(--color-ink-soft);
-  --color-accent: var(--color-pencil-wash);
-  --color-accent-foreground: var(--color-pencil);
-  --color-destructive: var(--color-crimson);
-  --color-destructive-foreground: var(--color-white);
-  --color-border: var(--color-rule);
-  --color-input: var(--color-rule);
-  --color-ring: var(--color-pencil);
+  /* The focus ring: cobalt, a little see-through, 3.6:1 on white. On the ink
+     frame it is marigold instead (`[data-surface='ink']`, below). */
+  --color-focus: rgb(42 75 215 / 0.7);
 
   /* type: the faces come from fonts.css, which also sets these variables */
-  --font-ui: var(--font-archivo), 'Archivo', system-ui, sans-serif;
+  --font-ui: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: var(--font-fraunces), 'Fraunces', Georgia, serif;
   --font-manuscript: var(--font-newsreader), 'Newsreader', Georgia, serif;
   --font-screenplay: var(--font-courier-prime), 'Courier Prime', ui-monospace, monospace;
 
   --text-manuscript: 19px;
   --text-manuscript--line-height: 1.68;
 
-  /* shape */
-  --radius-control: 3px;
+  /* shape: paper does not round much; everything else does */
+  --radius-control: 11px; /* buttons */
+  --radius-field: 12px; /* inputs, selects, text areas */
+  --radius-card: 16px;
+  --radius-panel: 20px; /* dialogs and large panels */
+  --radius-page: 6px; /* the manuscript's page */
   --radius-none: 0;
 
-  /* elevation */
-  --shadow-lift: 0 1px 2px rgb(17 32 43 / 0.06), 0 6px 18px rgb(17 32 43 / 0.06);
+  /* elevation: one soft shadow for a card, a deeper one when it lifts, and
+     the page's and a dialog's own */
+  --shadow-card: 0 1px 2px rgb(22 26 51 / 0.05), 0 16px 36px -26px rgb(22 26 51 / 0.35);
+  --shadow-lift: 0 2px 4px rgb(22 26 51 / 0.06), 0 26px 44px -26px rgb(22 26 51 / 0.45);
+  --shadow-page: 0 1px 2px rgb(22 26 51 / 0.06), 0 30px 60px -40px rgb(22 26 51 / 0.45);
+  --shadow-pop: 0 30px 60px -24px rgb(22 26 51 / 0.45);
+  --shadow-dialog: 0 40px 80px -30px rgb(0 0 0 / 0.5);
+  --shadow-press: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 8px 18px -10px rgb(42 75 215 / 0.8);
+  /* The DesignSystem board: a button pointed at lifts a pixel, its shadow deeper. */
+  --shadow-press-deep:
+    inset 0 1px 0 rgb(255 255 255 / 0.22), 0 12px 22px -10px rgb(42 75 215 / 0.9);
 
   /* measure (NFR-5): Tailwind v4 keys max-w-* from --container-* */
   --container-measure: 66ch;
@@ -76,7 +149,7 @@
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-rule;
   }
 
   html {
@@ -85,11 +158,11 @@
   }
 
   body {
-    @apply bg-paper font-ui text-[15px] leading-normal text-ink;
+    @apply bg-desk font-ui text-[15px] leading-normal text-ink;
   }
 
   a {
-    @apply text-pencil no-underline;
+    @apply text-cobalt no-underline;
   }
 
   /*
@@ -117,12 +190,25 @@
     cursor: pointer;
   }
 
+  /* Three pixels of cobalt, two clear of the control. */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-pencil;
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Cobalt is 2.5:1 on the ink frame; marigold is 8:1. */
+  [data-surface='ink'] :focus-visible {
+    outline-color: var(--color-marigold);
+  }
+
+  /* On a story's cover colour (its header band) neither shows on every
+     cover; white clears 4.5:1 on all of them. */
+  [data-surface='cover'] :focus-visible {
+    outline-color: var(--color-white);
   }
 
   ::selection {
-    @apply bg-pencil-wash;
+    @apply bg-cobalt-wash;
   }
 }
 
@@ -141,12 +227,13 @@
     text-indent: 0;
   }
 
-  /* Comparison marks never rely on colour alone (NFR-4). */
+  /* Comparison marks never rely on colour alone (NFR-4): struck through for
+     what was taken out, underlined for what was added. */
   .manuscript del {
-    @apply text-crimson line-through decoration-crimson;
+    @apply bg-vermilion-wash text-vermilion-ink line-through decoration-vermilion-ink;
   }
 
   .manuscript ins {
-    @apply text-pencil underline decoration-pencil;
+    @apply bg-leaf-wash text-leaf-ink underline decoration-leaf-ink;
   }
 }

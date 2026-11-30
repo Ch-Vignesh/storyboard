@@ -56,13 +56,13 @@ export function FinishedSwitch({
         <p className="max-w-measure text-[14px] leading-relaxed text-ink-soft">
           Marked finished
           {finishedAt ? ` on ${formatInZone(finishedAt, 'long', timeZone)}` : ''}. Its{' '}
-          <a href={`/s/${slug}`} className="text-pencil hover:underline">
+          <a href={`/s/${slug}`} className="text-cobalt hover:underline">
             reading page
           </a>{' '}
           has no margin and no request cards, and the contributors are linked from the foot.
         </p>
         {mark.error ? (
-          <p role="alert" className="mt-2 text-[12.5px] text-crimson">
+          <p role="alert" className="mt-2 text-[12.5px] text-vermilion-ink">
             {mark.error.message}
           </p>
         ) : null}
@@ -88,14 +88,14 @@ export function FinishedSwitch({
       </p>
 
       {confirming ? (
-        <div className="mt-3 border-l-2 border-pencil bg-pencil-wash/40 py-2.5 pl-4">
+        <div className="mt-3 rounded-[14px] border border-cobalt-wash bg-cobalt-tint px-4 py-3">
           <p className="max-w-measure text-[13.5px] leading-relaxed text-ink">
             Marking it finished closes any request still open. Anyone part-way through a suggestion
             will not be able to send it, so it is worth telling them first if you know they are
             there.
           </p>
           {mark.error ? (
-            <p role="alert" className="mt-2 text-[12.5px] text-crimson">
+            <p role="alert" className="mt-2 text-[12.5px] text-vermilion-ink">
               {mark.error.message}
             </p>
           ) : null}
@@ -114,7 +114,7 @@ export function FinishedSwitch({
           </div>
         </div>
       ) : (
-        <Button size="sm" variant="default" className="mt-3" onClick={() => setConfirming(true)}>
+        <Button size="sm" variant="secondary" className="mt-3" onClick={() => setConfirming(true)}>
           Mark it finished
         </Button>
       )}

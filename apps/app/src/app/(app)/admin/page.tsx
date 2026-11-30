@@ -20,7 +20,9 @@ export default async function AdminPage() {
 
   return (
     <main id="main" tabIndex={-1}>
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Overview</h1>
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Overview
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         How the place is doing, in numbers. The screens down the side are the ones you can open.
       </p>

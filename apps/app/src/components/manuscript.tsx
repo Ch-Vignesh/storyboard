@@ -48,7 +48,7 @@ export function Manuscript({ content, flavour = 'prose' }: Props) {
     // Stored documents are validated on write, so this is a corrupted row
     // rather than a user mistake. Say so plainly instead of rendering nothing.
     return (
-      <p className="text-[13.5px] text-crimson">
+      <p className="text-[13.5px] text-vermilion-ink">
         This section could not be displayed. Its earlier versions are still in the history.
       </p>
     )

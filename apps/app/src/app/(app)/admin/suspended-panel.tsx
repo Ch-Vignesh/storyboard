@@ -19,11 +19,12 @@ import { useTRPC } from '@/trpc/client'
 export function SuspendedPanel() {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const { data: suspended, isPending } = useQuery(trpc.admin.suspended.queryOptions())
+  const { data: suspended, isPending, isError } = useQuery(trpc.admin.suspended.queryOptions())
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: trpc.admin.suspended.queryKey() })
     await queryClient.invalidateQueries(trpc.admin.findAccount.pathFilter())
+    await queryClient.invalidateQueries(trpc.admin.members.pathFilter())
   }
   const lift = useMutation(trpc.admin.setUserStatus.mutationOptions({ onSuccess: refresh }))
   // Decision 0043 (item 2b.5) — a ban is what "Lift the suspension" cannot undo.
@@ -31,17 +32,22 @@ export function SuspendedPanel() {
   const error = lift.error ?? unban.error
 
   return (
-    <section className="mt-12 border-t border-rule pt-8">
-      <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
+    <section className="mt-10">
+      <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
         Suspended accounts
       </h2>
 
       {isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Reading…</p>
+      ) : isError ? (
+        // A failed read is not an empty list (phase 16, item D.5).
+        <p role="alert" className="mt-4 text-[13.5px] text-vermilion-ink">
+          The suspended accounts did not arrive. Reload the page to try again.
+        </p>
       ) : (suspended?.length ?? 0) === 0 ? (
         <p className="mt-3 text-[14px] text-ink-soft">Nobody is suspended.</p>
       ) : (
-        <ul className="mt-4 divide-y divide-rule border-y border-rule">
+        <ul className="mt-4 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
           {suspended?.map((user) => {
             const name = user.displayName ?? user.username ?? 'An account with no name yet'
             const by = user.suspendedBy
@@ -102,7 +108,7 @@ export function SuspendedPanel() {
       )}
 
       {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-crimson">
+        <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : null}

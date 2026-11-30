@@ -236,12 +236,17 @@ test.describe('the reader at 120,000 words (NFR-1)', () => {
     // link to the chapter's address (phase 14, item 1.14), followed on the
     // client, so the same document and the same observer stay.
     for (const number of [2, 3, 12]) {
+      // In the rail: the page's own "next chapter" link reads the same (item C.6).
       await page
+        .getByRole('navigation', { name: 'Contents' })
         .getByRole('link', {
           name: new RegExp(`^${String(number)}\\. Chapter ${String(number)}\\b`),
         })
         .click()
-      await expect(page.getByRole('heading', { level: 2 })).toHaveText(`Chapter ${String(number)}`)
+      // Numbered, as the Reader board numbers it (phase 16, item C.6).
+      await expect(page.locator('[data-chapter-heading]')).toHaveText(
+        `${String(number)}. Chapter ${String(number)}`,
+      )
       // The prose actually arrives, rather than the heading changing alone.
       await expect(page.getByText(SENTENCE.trim()).first()).toBeVisible()
     }

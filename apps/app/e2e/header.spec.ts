@@ -1,35 +1,43 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { signUpAndOnboard, storyPath } from './helpers'
 
 /**
- * Phase 14, item 4.1 — one header, everywhere. Before it, a story's
- * sub-pages, a profile and the rules page had none: no notifications, no way
- * out. A guest reads it the other way round: the wordmark goes to Browse,
- * which needs no account, and the two ways in are offered.
+ * Phase 16, items B.1, B.2 and B.4 (decision 0054, R-3) — the frame a page
+ * is drawn in follows who is looking. A guest gets a white top bar whose name
+ * leads to Browse, which needs no account, and the two ways in. A member gets
+ * the ink sidebar on every page that is not a focused task: a story's tools,
+ * their profile and the public pages included, so following a link never
+ * strands them without notifications or a way out (phase 14, item 4.1).
  */
-test('every page carries the site header, read right for guests and members', async ({ page }) => {
-  const header = () => page.locator('header').first()
+const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Draftboard' })
 
+async function fitsSideways(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
+}
+
+test('a guest gets the top bar, a member the sidebar, on every page that is not a task', async ({
+  page,
+}) => {
   // A guest, on a public page.
   await page.goto('/rules')
-  await expect(header().getByRole('link', { name: 'Draftboard' })).toHaveAttribute(
-    'href',
-    '/browse',
-  )
-  await expect(header().getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
-  await expect(header().getByRole('link', { name: 'Create an account' })).toBeVisible()
-  await expect(header().getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+  const bar = page.getByRole('banner')
+  await expect(bar.getByRole('link', { name: 'Draftboard' })).toHaveAttribute('href', '/browse')
+  await expect(bar.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(bar.getByRole('link', { name: 'Start writing' })).toHaveAttribute('href', '/signup')
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+  await expect(sidebar(page)).toHaveCount(0)
   // Item 4.10 — the rules page's own way back goes where a guest may go.
   await expect(page.getByRole('link', { name: 'Back to Draftboard' })).toHaveAttribute(
     'href',
     '/browse',
   )
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' })).toBeVisible()
 
-  // A member, on a story's sub-pages, their profile and the public pages.
+  // A member, on a story's tools, their profile and the public pages.
   const { username } = await signUpAndOnboard(page)
   await page.goto('/new')
-  await page.getByLabel('Title').fill('A story with a header')
+  await page.getByLabel('Title').fill('A story with a frame')
   await page.getByRole('button', { name: 'Literary fiction', exact: true }).click()
   await page.getByRole('button', { name: /create and start writing/i }).click()
   await expect(page).toHaveURL(/\/s\//)
@@ -42,53 +50,131 @@ test('every page carries the site header, read right for guests and members', as
     `/@${username}`,
     '/rules',
     '/contact',
+    '/browse',
+    '/notifications',
+    '/settings',
   ]) {
     await page.goto(url)
-    await expect(header().getByRole('link', { name: 'Draftboard' }), url).toHaveAttribute(
+    const nav = sidebar(page)
+    await expect(nav.getByRole('link', { name: 'Draftboard' }), url).toHaveAttribute('href', '/')
+    await expect(nav.getByRole('link', { name: 'Start a story' }), url).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Your suggestions' }), url).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Notifications' }), url).toBeVisible()
+    await expect(nav.getByRole('button', { name: 'Sign out' }), url).toBeVisible()
+    // The story they write is listed by name, and leads to its tools.
+    await expect(nav.getByRole('link', { name: 'A story with a frame' }), url).toHaveAttribute(
       'href',
-      '/',
+      `${story}/contents`,
     )
-    await expect(header().getByRole('link', { name: 'Your suggestions' }), url).toBeVisible()
-    await expect(header().getByRole('link', { name: 'Notifications' }), url).toBeVisible()
-    await expect(header().getByRole('button', { name: 'Sign out' }), url).toBeVisible()
   }
 
-  // The reader keeps its own header, with Browse and the account end of this one.
+  // The current page is marked, for sight and for a screen reader.
+  await page.goto('/notifications')
+  await expect(sidebar(page).getByRole('link', { name: 'Notifications' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(sidebar(page).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  // Their name leads to their profile.
+  await expect(
+    sidebar(page).getByRole('link', { name: new RegExp(`@${username}`, 'u') }),
+  ).toHaveAttribute('href', `/@${username}`)
+
+  // Starting a story is a focused task: no sidebar, and the way back to Home.
+  await page.goto('/new')
+  await expect(sidebar(page)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+
+  // The reader keeps its own header (item C.6): Browse in its row, and the
+  // account behind the member's picture, with their profile and Sign out.
   await page.goto(story)
-  await expect(header().getByRole('link', { name: 'Browse' })).toBeVisible()
-  await expect(header().getByRole('link', { name: `@${username}` })).toBeVisible()
-  await expect(header().getByRole('button', { name: 'Sign out' })).toBeVisible()
+  const header = page.locator('header').first()
+  await expect(header.getByRole('link', { name: 'Browse' })).toBeVisible()
+  await expect(header.getByRole('link', { name: 'Draftboard' })).toHaveAttribute('href', '/')
+  const account = header.getByRole('button', { name: 'Your account' })
+  await account.click()
+  await expect(account).toHaveAttribute('aria-expanded', 'true')
+  await expect(header.getByRole('link', { name: `@${username}` })).toHaveAttribute(
+    'href',
+    `/@${username}`,
+  )
+  await expect(header.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  // Escape closes it and hands focus back.
+  await page.keyboard.press('Escape')
+  await expect(account).toHaveAttribute('aria-expanded', 'false')
+  await expect(account).toBeFocused()
+  await expect(header.getByRole('button', { name: 'Sign out' })).toBeHidden()
 })
 
 /**
- * Phase 14, item 4.2 — at phone width the links fold behind "Menu": a
- * disclosure that says whether it is open, closes on Escape, and hands focus
- * back to the button.
+ * Phase 14, item 4.2, kept by phase 16, item B.1 — at phone width a guest's
+ * links and a member's sidebar fold behind "Menu": a disclosure that says
+ * whether it is open, closes on Escape, and hands focus back to the button.
  */
-test('at phone width the header folds into a menu that opens, closes on Escape and keeps focus', async ({
+test('at phone width the frame folds into a menu that opens, closes on Escape and keeps focus', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/rules')
-  const header = page.locator('header').first()
-  const menu = header.getByRole('button', { name: 'Menu' })
+  const menu = page.getByRole('banner').getByRole('button', { name: 'Menu' })
   await expect(menu).toBeVisible()
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
-  await expect(header.getByRole('link', { name: 'Create an account' })).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Start writing' })).toBeHidden()
 
   await menu.click()
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
-  await expect(header.getByRole('link', { name: 'Create an account' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Start writing' })).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
-  await expect(header.getByRole('link', { name: 'Create an account' })).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Start writing' })).toBeHidden()
   await expect(menu).toBeFocused()
+  expect(await fitsSideways(page)).toBe(true)
 
   // From `sm` up the button is gone and the links are a row.
   await page.setViewportSize({ width: 1024, height: 800 })
   await expect(menu).toBeHidden()
-  await expect(header.getByRole('link', { name: 'Create an account' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Start writing' })).toBeVisible()
+
+  // A member: the ink bar's Menu opens the sidebar's own list.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signUpAndOnboard(page)
+  await page.goto('/settings')
+  const memberMenu = page.getByRole('banner').getByRole('button', { name: 'Menu' })
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('link', { name: 'Your suggestions' })).toBeHidden()
+  await memberMenu.click()
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('link', { name: 'Your suggestions' })).toBeVisible()
+  // In the menu: settings has a Sign out of its own, which asks first (phase 16, item C.16).
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'false')
+  await expect(memberMenu).toBeFocused()
+  expect(await fitsSideways(page)).toBe(true)
+
+  // Following a link inside it closes it, and goes there.
+  await memberMenu.click()
+  await page.getByRole('link', { name: 'Your suggestions' }).click()
+  await expect(page).toHaveURL(/\/suggestions$/u)
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Menu' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+
+  // A tablet and a small laptop: the bar, then the sidebar, and nothing sideways.
+  for (const width of [834, 1024, 1279]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    expect(await fitsSideways(page), `${String(width)} px scrolls sideways`).toBe(true)
+  }
+  await expect(sidebar(page).getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeHidden()
 })
 
 /**
@@ -111,10 +197,7 @@ test('an author’s reader fits a tablet and a small laptop, with its actions be
   for (const width of [834, 1024, 1279]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(story)
-    const fits = await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
-    )
-    expect(fits, `${String(width)} px scrolls sideways`).toBe(true)
+    expect(await fitsSideways(page), `${String(width)} px scrolls sideways`).toBe(true)
     const more = page.locator('header').first().getByRole('button', { name: 'More' })
     await expect(more, `${String(width)} px`).toBeVisible()
     await more.click()

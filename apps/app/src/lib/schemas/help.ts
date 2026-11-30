@@ -42,6 +42,19 @@ export function countWords(text: string): number {
   return count
 }
 
+/**
+ * Decision 0057 — the story so far taken from the story's own sections, cut
+ * to its last `max` words where it is longer: the words nearest the passage
+ * are the ones a helper needs. Counted as `countWords` counts, and cut where a
+ * word begins, after an ellipsis that is not itself a word.
+ */
+export function lastWords(text: string, max: number): { text: string; trimmed: boolean } {
+  const words = [...text.matchAll(/\S+/gu)].filter((token) => /[\p{L}\p{N}]/u.test(token[0]))
+  const first = words[words.length - max]
+  if (words.length <= max || first?.index === undefined) return { text, trimmed: false }
+  return { text: `… ${text.slice(first.index)}`, trimmed: true }
+}
+
 /** A word-bounded block of plain text, with the message the writer should see. */
 function wordBounded(min: number, max: number, what: string) {
   const chars = max * FREE_TEXT_CHARS_PER_WORD
@@ -68,7 +81,8 @@ export const REQUEST_KINDS = [
     label: 'Write what comes next',
     blurb: 'This part does not exist yet. You want someone to write it.',
     returns: 'prose',
-    wants: 'Wants someone to write it',
+    // Phase 16 — as the Reader board names it.
+    wants: 'Wants what comes next',
   },
   {
     value: 'UNBLOCK',
@@ -92,6 +106,19 @@ export const PROSE_KINDS: readonly RequestKind[] = ['REWRITE', 'CONTINUE']
  */
 export function closesOn(openedAt: Date): Date {
   return new Date(openedAt.getTime() + REQUEST_OPEN_DAYS * 24 * 60 * 60 * 1000)
+}
+
+/**
+ * Decision 0050, amended for item 0.1 of `07-languages-and-redesign-plan.md`:
+ * a request on a seeded story is an example kept open for whoever arrives
+ * next, so it never closes by itself and has no day to print. Null for one of
+ * those; `closesOn` for every other. The nightly close keeps the same rule.
+ */
+export function closesByItselfOn(request: {
+  openedAt: Date
+  storyboard: { isSeed: boolean }
+}): Date | null {
+  return request.storyboard.isSeed ? null : closesOn(request.openedAt)
 }
 
 /**

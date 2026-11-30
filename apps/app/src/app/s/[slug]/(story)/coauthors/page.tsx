@@ -35,14 +35,10 @@ export default async function CoauthorsPage({ params }: Params) {
   const list = await caller.coauthor.list({ storyboardId: data.storyboard.id })
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {data.storyboard.title}
-        </Link>
-      </nav>
-
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Co-authors</h1>
+    <main id="main" tabIndex={-1} className="max-w-2xl py-8 lg:py-10">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Co-authors
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         A co-author writes in the main draft directly, opens requests and decides on suggestions, as
         the owner does. Only the owner invites, changes who can read it, or deletes it. Up to{' '}
@@ -52,7 +48,7 @@ export default async function CoauthorsPage({ params }: Params) {
           co-author finds the way to them. */}
       <p className="mt-2 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         Every author changes the story&rsquo;s title, type and genres in{' '}
-        <Link href={`/s/${slug}/settings`} className="text-pencil hover:underline">
+        <Link href={`/s/${slug}/settings`} className="text-cobalt hover:underline">
           its settings
         </Link>
         .
@@ -61,6 +57,7 @@ export default async function CoauthorsPage({ params }: Params) {
       <CoauthorManager
         storyboardId={data.storyboard.id}
         slug={slug}
+        owner={data.storyboard.owner}
         viewerId={session.user.id}
         canInvite={list.canInvite}
         max={list.max}

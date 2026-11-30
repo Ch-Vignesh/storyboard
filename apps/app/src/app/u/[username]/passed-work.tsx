@@ -7,6 +7,7 @@ import Link from '@/components/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { Icon } from '@/components/icons'
 import { PASS_CHIPS } from '@/lib/schemas/help'
 import type { AppRouter } from '@/server/trpc/routers/_app'
 import { useTRPC } from '@/trpc/client'
@@ -66,16 +67,20 @@ export function PassedWork({
   if (count === 0 || passed.length === 0) return null
 
   return (
-    <section className="mt-12">
-      <details className="border border-rule bg-paper-sunk">
-        <summary className="cursor-pointer px-4 py-3 text-[13.5px] text-ink">
+    <section className="mt-6">
+      <details className="group rounded-card border border-rule bg-card shadow-card">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-card px-5 py-4 text-[15px] font-bold text-ink [&::-webkit-details-marker]:hidden">
+          <Icon
+            name="chevron-down"
+            className="-rotate-90 text-ink-faint transition-transform group-open:rotate-0"
+          />
           Written but not used ({count})
           {isSelf && !visible ? (
-            <span className="ml-2 text-[12px] text-ink-faint">— only you can see this</span>
+            <span className="text-[13px] font-normal text-ink-faint">— only you can see this</span>
           ) : null}
         </summary>
 
-        <div className="border-t border-rule px-4 py-4">
+        <div className="border-t border-rule-soft px-5 py-4">
           <p className="max-w-measure text-[13px] leading-relaxed text-ink-soft">
             Suggestions an author went a different way on. They are still writing, they are still
             yours, and they are still readable at their own addresses.
@@ -83,10 +88,10 @@ export function PassedWork({
 
           <ul className="mt-4 space-y-3">
             {passed.map((suggestion) => (
-              <li key={suggestion.id} className="text-[13.5px]">
+              <li key={suggestion.id} className="text-[14px] leading-relaxed">
                 <Link
                   href={`/s/${suggestion.request.storyboard.slug}/help/${suggestion.request.publicId}/s/${suggestion.publicId}`}
-                  className="text-pencil hover:underline"
+                  className="text-cobalt hover:underline"
                 >
                   {suggestion.request.title}
                 </Link>
@@ -116,7 +121,7 @@ export function PassedWork({
           ) : null}
 
           {canToggle ? (
-            <div className="mt-5 border-t border-rule pt-4">
+            <div className="mt-5 border-t border-rule-soft pt-4">
               <Button
                 size="sm"
                 disabled={setVisibility.isPending}

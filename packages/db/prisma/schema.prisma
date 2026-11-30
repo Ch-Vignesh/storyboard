@@ -94,6 +94,13 @@ enum RequestState {
   CLOSED
 }
 
+/// Phase 16, item C.6 (R-2) — the reader's page: decision 0054.
+enum ReadingTheme {
+  PAPER
+  SEPIA
+  NIGHT
+}
+
 /// FR-6.4
 enum SuggestionState {
   DRAFT
@@ -180,8 +187,8 @@ enum ImportState {
 // ---------------------------------------------------------------- people
 
 model User {
-  id                   String     @id @default(cuid())
-  email                String     @unique
+  id                   String       @id @default(cuid())
+  email                String       @unique
   emailVerifiedAt      DateTime?
   /// Phase 14, item 3.16 — when Google first signed this account in, or
   /// null for an account that never has. Cleared by "Disconnect Google".
@@ -201,23 +208,23 @@ model User {
   sessionsEndedAt      DateTime?
   /// Null until chosen during onboarding; immutable afterwards and printed in
   /// every credit line forever (FR-1.3).
-  username             String?    @unique
+  username             String?      @unique
   displayName          String?
-  bio                  String?    @db.VarChar(280)
+  bio                  String?      @db.VarChar(280)
   /// Unused since phase 14, item 3.13: the picture lives in UserAvatar, as
   /// bytes. Kept so that dropping it is a decision, not a side effect.
   avatarUrl            String?
-  status               UserStatus @default(ACTIVE)
+  status               UserStatus   @default(ACTIVE)
   /// Read nowhere since decision 0043; `role` replaces it. Kept this phase,
   /// dropped in a non-additive one.
-  isAdmin              Boolean    @default(false)
-  role                 Role       @default(USER)
+  isAdmin              Boolean      @default(false)
+  role                 Role         @default(USER)
   /// FR-13.5 — when the account was suspended, and by whom. The work stays
   /// readable (decision 0018); what stops is signing in and writing.
   suspendedAt          DateTime?
   suspendedById        String?
-  suspendedBy          User?      @relation("UserSuspender", fields: [suspendedById], references: [id])
-  suspendedUsers       User[]     @relation("UserSuspender")
+  suspendedBy          User?        @relation("UserSuspender", fields: [suspendedById], references: [id])
+  suspendedUsers       User[]       @relation("UserSuspender")
   /// Decision 0043 (phase 14, item 2b.5) — a ban is a suspension that neither
   /// the report review nor "Lift the suspension" undoes, and that stops the
   /// person cancelling a deletion an administrator started.
@@ -225,7 +232,7 @@ model User {
   /// Why the account stands as it does: the note left with the last
   /// suspension, ban or deletion by an administrator. Admin eyes only;
   /// cleared with a lift.
-  standingNote         String?    @db.VarChar(500)
+  standingNote         String?      @db.VarChar(500)
   /// OD-3 second half, decision 0024 — when this person asked to be deleted.
   /// The account is frozen from that moment and the row is stripped of every
   /// identifying column once the grace period passes. The row itself stays: it
@@ -255,17 +262,20 @@ model User {
   /// FR-9.4 — whether suggestions this person wrote that were passed on are
   /// shown to anyone but them. False by default: defaulting to public would
   /// make being passed on feel punitive, which FR-6.10 is at pains to avoid.
-  showPassedWork       Boolean    @default(false)
+  showPassedWork       Boolean      @default(false)
   /// Phase 14, item 3.15 (screen 16) — what a new story starts as, in the
   /// create form and the import. The form still shows FR-13.6's words.
-  defaultVisibility    Visibility @default(PUBLIC)
+  defaultVisibility    Visibility   @default(PUBLIC)
   /// NFR-5 — reading comfort, persisted per user rather than per browser.
   /// Percentages of the manuscript defaults (19px / 1.68) so they stay integers
   /// and the bounds in lib/schemas/constants.ts are exact. Decision 0009.
-  readingTypeScale     Int        @default(100)
-  readingLineHeight    Int        @default(168)
-  createdAt            DateTime   @default(now())
-  updatedAt            DateTime   @updatedAt
+  readingTypeScale     Int          @default(100)
+  readingLineHeight    Int          @default(168)
+  /// Phase 16, item C.6 (R-2, decision 0054) — the page the reader reads on:
+  /// paper, sepia, or night. Kept with the account like the two above.
+  readingTheme         ReadingTheme @default(PAPER)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
   featureFlagsSet     FeatureFlag[]
   pinnedGenres        UserGenre[]

@@ -69,29 +69,37 @@ export const EXAMPLES: Example[] = [
   },
 ]
 
-/** FR-1.1 — two real storyboards, readable with no account. */
+/**
+ * FR-1.1 — three real stories from the seed library, readable with no
+ * account. The cover's colour follows the kind of story, as it does in the
+ * application (`components/story-cover.tsx`): leaf for a short story, cobalt
+ * for a novel.
+ */
 export const EXAMPLE_STORYBOARDS = [
   {
     slug: 'the-yellow-wallpaper-seedyellow1',
     title: 'The Yellow Wallpaper',
+    initial: 'Y',
+    cover: 'bg-leaf',
+    source: 'Charlotte Perkins Gilman, 1892 · Short story',
     blurb:
       'A woman is prescribed rest in a room she cannot leave, and begins to read the pattern on its walls.',
   },
   {
     slug: 'frankenstein-seedfrank01',
     title: 'Frankenstein',
+    initial: 'F',
+    cover: 'bg-cobalt',
+    source: 'Mary Shelley, 1818 · Novel',
     blurb:
       'A letter home from a ship going north, from a man who has not yet met the thing he will spend his life chasing.',
   },
-] as const
-
-/** The seven sections, in the order they are read. Drives the contents rail. */
-export const SECTIONS = [
-  { id: 'what', title: 'What it is' },
-  { id: 'how', title: 'How you use it' },
-  { id: 'who', title: 'Who it is for' },
-  { id: 'worth', title: 'What it is worth' },
-  { id: 'credit', title: 'About credit' },
-  { id: 'inout', title: 'In and out' },
-  { id: 'honest', title: 'The honest part' },
+  {
+    slug: 'pride-and-prejudice-seedpride01',
+    title: 'Pride and Prejudice',
+    initial: 'P',
+    cover: 'bg-cobalt',
+    source: 'Jane Austen, 1813 · Novel',
+    blurb: 'A single man of large fortune takes a house nearby, and a mother begins.',
+  },
 ] as const

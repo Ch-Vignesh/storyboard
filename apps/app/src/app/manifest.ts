@@ -5,7 +5,7 @@ import { SITE } from '@/lib/metadata'
 
 /**
  * Phase 14, item 9.7 — what a phone needs to put Draftboard on a home screen:
- * the name, the icons and the paper colour behind them.
+ * the name, the icons, the desk behind them and the ink of the frame.
  *
  * `display: 'browser'` on purpose. There is no service worker and nothing
  * works offline, so opening it from a home screen opens the browser, with its
@@ -18,8 +18,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: SITE.description,
     start_url: '/',
     display: 'browser',
-    background_color: PALETTE.paper,
-    theme_color: PALETTE.paper,
+    background_color: PALETTE.desk,
+    theme_color: PALETTE.ink,
     icons: [
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       {

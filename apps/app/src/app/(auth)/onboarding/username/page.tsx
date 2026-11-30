@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 
 import { safeNext } from '@/lib/safe-next'
 
+import { OnboardingSteps, StepCard, stepTitle } from '../steps'
 import { ChooseUsernameForm } from './choose-username-form'
 
 export const metadata: Metadata = { title: 'Choose your name' }
@@ -15,14 +16,15 @@ export default async function ChooseUsernamePage({ searchParams }: Props) {
 
   return (
     <>
-      <h1 className="font-manuscript text-[26px] leading-tight font-medium text-ink">
-        Choose your name
-      </h1>
-      <p className="mt-3 text-[14.5px] leading-relaxed text-ink-soft">
-        This is how you appear to other writers, and how you are credited when someone accepts your
-        help.
-      </p>
-      <ChooseUsernameForm next={next} />
+      <OnboardingSteps current={1} />
+      <StepCard>
+        <h1 className={stepTitle}>Choose your name</h1>
+        <p className="mt-2.5 text-[16px] leading-relaxed text-ink-soft">
+          It is how you appear to other writers, and it goes on every passage of yours that someone
+          keeps.
+        </p>
+        <ChooseUsernameForm next={next} />
+      </StepCard>
     </>
   )
 }

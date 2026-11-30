@@ -1,16 +1,22 @@
 'use client'
 
+import { cardClass, interactiveCardClass } from '@storyboard/ui/components/card'
+import { Chip } from '@storyboard/ui/components/chip'
+import { cn } from '@storyboard/ui/cn'
 import { Button } from '@storyboard/ui/components/button'
 import { Input } from '@storyboard/ui/components/input'
 import { Label } from '@storyboard/ui/components/label'
 import { Select } from '@storyboard/ui/components/select'
+import { segmentClass, segmentedClass } from '@storyboard/ui/components/tabs'
 import { Textarea } from '@storyboard/ui/components/textarea'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
+import Link from '@/components/link'
 import {
   REQUEST_ASK_WORDS,
+  REQUEST_CONTEXT_SECTIONS,
   REQUEST_EXTRAS,
   REQUEST_PRE_CONTEXT_WORDS,
   REQUEST_TITLE_MAX_CHARS,
@@ -23,6 +29,7 @@ import {
   countWords,
   type RequestKind,
 } from '@/lib/schemas/help'
+import { REQUEST_KIND_TONE, REQUEST_KIND_TOP } from '@/lib/tones'
 import { useTRPC } from '@/trpc/client'
 
 type SectionOption = { id: string; lineageId: string; wordCount: number; label: string }
@@ -50,12 +57,15 @@ export function OpenRequestForm({
   sections,
   initialSectionId,
   edit,
+  aside,
 }: {
   slug: string
   sections: SectionOption[]
   initialSectionId?: string
   /** Item 6.1 — set, the form changes this request instead of opening one. */
   edit?: RequestEdit
+  /** Phase 16 (the AskForHelp board) — what happens next, beside the form once a kind is chosen. */
+  aside?: ReactNode
 }) {
   const trpc = useTRPC()
   const router = useRouter()
@@ -66,7 +76,47 @@ export function OpenRequestForm({
   )
   const [title, setTitle] = useState(edit?.initial.title ?? '')
   const [ask, setAsk] = useState(edit?.initial.ask ?? '')
-  const [preContext, setPreContext] = useState(edit?.initial.preContext ?? '')
+
+  // FR-5.4, amended by decision 0057 — the story so far, written here or taken
+  // from up to REQUEST_CONTEXT_SECTIONS of the sections before the one asked
+  // about, the nearest ticked to begin with. Changing a request starts from
+  // the words it has.
+  const at = sections.findIndex((section) => section.id === sectionId)
+  const earlier = at > 0 ? sections.slice(0, at) : []
+  const [contextFrom, setContextFrom] = useState<'sections' | 'written'>(
+    edit || earlier.length === 0 ? 'written' : 'sections',
+  )
+  const [picked, setPicked] = useState<string[]>(
+    edit ? [] : earlier.slice(-1).map((section) => section.id),
+  )
+  const [written, setWritten] = useState(edit?.initial.preContext ?? '')
+  const [taken, setTaken] = useState('')
+  // Typed into since the sections' words last came: a late answer must not
+  // write over what the author has typed.
+  const [typedOver, setTypedOver] = useState(false)
+  const fromSections = contextFrom === 'sections' && earlier.length > 0
+  const usable = picked.filter((id) => earlier.some((section) => section.id === id))
+  const storySoFar = useQuery(
+    trpc.request.storySoFar.queryOptions(
+      { sectionIds: usable },
+      { enabled: fromSections && usable.length > 0 },
+    ),
+  )
+  const fillFor = storySoFar.data ? `${usable.join(',')}\n${storySoFar.data.text}` : null
+  const [filledFor, setFilledFor] = useState<string | null>(null)
+  if (storySoFar.data && fillFor !== filledFor && !typedOver) {
+    setFilledFor(fillFor)
+    setTaken(storySoFar.data.text)
+  }
+  // Choosing again replaces the words, even with the sections they came from
+  // last time; choosing none leaves nothing taken.
+  function choose(next: string[]) {
+    setPicked(next)
+    setTypedOver(false)
+    setFilledFor(null)
+    if (next.length === 0) setTaken('')
+  }
+  const preContext = fromSections ? taken : written
   const [toneNotes, setToneNotes] = useState(edit?.initial.toneNotes ?? '')
   const [characterNotes, setCharacterNotes] = useState(edit?.initial.characterNotes ?? '')
   const [constraints, setConstraints] = useState<string[]>(edit?.initial.constraints ?? [])
@@ -113,19 +163,26 @@ export function OpenRequestForm({
   // FR-5.2 — the kind picker comes first and the form changes behind it.
   if (kind === null) {
     return (
-      <div className="mt-9 space-y-3">
+      <div className="mt-8 grid gap-3 md:grid-cols-3">
         {REQUEST_KINDS.map((option) => (
           <button
             key={option.value}
             type="button"
             onClick={() => setKind(option.value)}
-            className="block w-full border border-rule bg-paper px-5 py-4 text-left hover:border-pencil hover:bg-pencil-wash/40"
+            className={cn(
+              cardClass,
+              interactiveCardClass,
+              'flex flex-col border-t-[5px] px-5 py-4 text-left',
+              REQUEST_KIND_TOP[option.value],
+            )}
           >
-            <span className="block font-manuscript text-[19px] text-ink">{option.label}</span>
-            <span className="mt-1 block text-[13.5px] leading-relaxed text-ink-soft">
+            <span className="block font-display text-[21px] leading-snug font-semibold text-ink">
+              {option.label}
+            </span>
+            <span className="mt-1.5 block text-[14px] leading-relaxed text-ink-soft">
               {option.blurb}
             </span>
-            <span className="mt-2 block text-[12px] text-ink-faint">
+            <span className="mt-auto block pt-3 text-[12.5px] text-ink-faint">
               {option.returns === 'prose'
                 ? 'People send you prose you can accept into the draft.'
                 : 'People send you ideas. Nothing gets written into your draft.'}
@@ -138,9 +195,9 @@ export function OpenRequestForm({
 
   const chosen = REQUEST_KINDS.find((option) => option.value === kind)!
 
-  return (
+  const form = (
     <form
-      className="mt-9 space-y-7"
+      className={cn(cardClass, 'space-y-7 px-5 py-6 sm:px-7 sm:py-7', aside ? null : 'mt-8')}
       onSubmit={(event) => {
         event.preventDefault()
         if (!ready) return
@@ -159,14 +216,14 @@ export function OpenRequestForm({
         else create.mutate({ sectionId, kind, ...fields })
       }}
     >
-      <div className="flex items-baseline justify-between border-b border-rule pb-3">
-        <p className="font-manuscript text-[19px] text-ink">{chosen.label}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule-soft pb-4">
+        <Chip tone={REQUEST_KIND_TONE[chosen.value]}>{chosen.label}</Chip>
         {/* Item 6.1 — the kind and the section are what a request is; a change keeps them. */}
         {edit ? null : (
           <button
             type="button"
             onClick={() => setKind(null)}
-            className="text-[13px] text-pencil hover:underline"
+            className="text-[14px] font-semibold text-cobalt hover:underline"
           >
             Change
           </button>
@@ -179,7 +236,14 @@ export function OpenRequestForm({
           id="section"
           value={sectionId}
           disabled={edit !== undefined}
-          onChange={(event) => setSectionId(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value
+            setSectionId(next)
+            // The story so far follows: the section before the new one, ticked.
+            const index = sections.findIndex((section) => section.id === next)
+            const before = index > 0 ? sections[index - 1] : undefined
+            choose(before ? [before.id] : [])
+          }}
         >
           {sections.map((section) => (
             <option key={section.id} value={section.id}>
@@ -219,90 +283,191 @@ export function OpenRequestForm({
       {/* FR-5.4 — required for the prose kinds, and the point of it is that
           nobody should have to read chapters one to three first. */}
       {wantsProse ? (
-        <div className="space-y-1.5">
-          <Label htmlFor="pre-context">The story so far</Label>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="pre-context">The story so far</Label>
+            <p className="text-[12.5px] leading-relaxed text-ink-faint">
+              This is the answer to &ldquo;do I have to read everything first?&rdquo;. Someone
+              should be able to help from this alone.
+            </p>
+          </div>
+
+          {/* Decision 0057 — taken from earlier sections, or written. Named
+              apart from "the story so far", which is the words' own label. */}
+          {earlier.length > 0 ? (
+            <div className={segmentedClass} role="group" aria-label="How to fill it in">
+              <button
+                type="button"
+                aria-pressed={fromSections}
+                className={segmentClass(fromSections)}
+                onClick={() => setContextFrom('sections')}
+              >
+                Take it from earlier sections
+              </button>
+              <button
+                type="button"
+                aria-pressed={!fromSections}
+                className={segmentClass(!fromSections)}
+                onClick={() => setContextFrom('written')}
+              >
+                Write it myself
+              </button>
+            </div>
+          ) : null}
+
+          {fromSections ? (
+            <fieldset className="space-y-2">
+              <legend className="w-full text-[13.5px] font-medium text-ink">
+                Which sections
+                <span className="float-right text-[12.5px] font-normal text-ink-faint tabular-nums">
+                  {usable.length} of {REQUEST_CONTEXT_SECTIONS}
+                </span>
+              </legend>
+              <ul className="max-h-60 space-y-1 overflow-y-auto rounded-field border border-rule p-2.5">
+                {earlier.map((section) => {
+                  const on = usable.includes(section.id)
+                  return (
+                    <li key={section.id}>
+                      <label className="flex items-center gap-2 text-[13.5px] text-ink-soft">
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-cobalt"
+                          checked={on}
+                          disabled={!on && usable.length >= REQUEST_CONTEXT_SECTIONS}
+                          onChange={(event) =>
+                            choose(
+                              event.target.checked
+                                ? [...usable, section.id]
+                                : usable.filter((id) => id !== section.id),
+                            )
+                          }
+                        />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{section.label}</span>
+                        <span className="ml-auto shrink-0 text-ink-faint tabular-nums">
+                          {section.wordCount.toLocaleString('en-GB')} words
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            </fieldset>
+          ) : null}
+
           <Textarea
             id="pre-context"
             rows={7}
             value={preContext}
-            onChange={(event) => setPreContext(event.target.value)}
-            placeholder="Enough that someone can write this passage without reading the earlier chapters."
+            onChange={(event) => {
+              if (fromSections) {
+                setTaken(event.target.value)
+                setTypedOver(true)
+              } else {
+                setWritten(event.target.value)
+              }
+            }}
+            placeholder={
+              fromSections
+                ? 'Choose a section above and its words come here.'
+                : 'Enough that someone can write this passage without reading the earlier chapters.'
+            }
           />
           <WordCounter
             count={preContextWords}
             min={REQUEST_PRE_CONTEXT_WORDS.min}
             max={REQUEST_PRE_CONTEXT_WORDS.max}
           />
-          <p className="text-[12.5px] leading-relaxed text-ink-faint">
-            This is the answer to &ldquo;do I have to read everything first?&rdquo;. Someone should
-            be able to help from this alone.
-          </p>
+          {fromSections ? (
+            <p role="status" className="text-[12.5px] leading-relaxed text-ink-faint">
+              {storySoFar.isFetching
+                ? 'Taking the words from those sections…'
+                : storySoFar.isError
+                  ? 'Those sections’ words did not arrive. Choose again, or write it yourself.'
+                  : storySoFar.data?.trimmed
+                    ? `The last ${String(REQUEST_PRE_CONTEXT_WORDS.max)} words of those sections, to keep within the length. Change them if you like.`
+                    : usable.length > 0
+                      ? 'Taken from the sections you chose. Change them if you like; choosing again replaces them.'
+                      : ''}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="tone">Tone notes</Label>
-        <Textarea
-          id="tone"
-          rows={3}
-          maxLength={REQUEST_EXTRAS.toneNotesMaxChars}
-          aria-describedby="tone-count"
-          value={toneNotes}
-          onChange={(event) => setToneNotes(event.target.value)}
-          placeholder="Optional. Close third person, dry, no dialogue tags beyond said."
-        />
-        <CharCounter
-          id="tone-count"
-          count={toneNotes.length}
-          max={REQUEST_EXTRAS.toneNotesMaxChars}
-        />
+      {/* Side by side, and named as the request page and the composer name
+          them (the AskForHelp board). Item 6.2 (FR-5.6) — the people, in their
+          own box. */}
+      <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor="tone">Tone</Label>
+          <Textarea
+            id="tone"
+            rows={3}
+            maxLength={REQUEST_EXTRAS.toneNotesMaxChars}
+            aria-describedby="tone-count"
+            value={toneNotes}
+            onChange={(event) => setToneNotes(event.target.value)}
+            placeholder="Optional. Close third person, dry, no dialogue tags beyond said."
+          />
+          <CharCounter
+            id="tone-count"
+            count={toneNotes.length}
+            max={REQUEST_EXTRAS.toneNotesMaxChars}
+          />
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor="characters">Characters</Label>
+          <Textarea
+            id="characters"
+            rows={3}
+            maxLength={REQUEST_EXTRAS.toneNotesMaxChars}
+            aria-describedby="characters-count"
+            value={characterNotes}
+            onChange={(event) => setCharacterNotes(event.target.value)}
+            placeholder="Optional. Ruth never explains herself; the harbourmaster before her cut pages out of the log."
+          />
+          <CharCounter
+            id="characters-count"
+            count={characterNotes.length}
+            max={REQUEST_EXTRAS.toneNotesMaxChars}
+          />
+        </div>
       </div>
 
-      {/* Item 6.2 (FR-5.6) — the people, in their own box. */}
-      <div className="space-y-1.5">
-        <Label htmlFor="characters">Character notes</Label>
-        <Textarea
-          id="characters"
-          rows={3}
-          maxLength={REQUEST_EXTRAS.toneNotesMaxChars}
-          aria-describedby="characters-count"
-          value={characterNotes}
-          onChange={(event) => setCharacterNotes(event.target.value)}
-          placeholder="Optional. Ruth never explains herself; the harbourmaster before her cut pages out of the log."
-        />
-        <CharCounter
-          id="characters-count"
-          count={characterNotes.length}
-          max={REQUEST_EXTRAS.toneNotesMaxChars}
-        />
-      </div>
-
-      {/* FR-5.6 — constraints render as a checklist on the composer, so the
-          helper can see them while writing. */}
+      {/* FR-5.6 — the rules render as a checklist on the composer, so the
+          helper can tick them off while writing. "Must hold" is what the
+          request page and the composer call them. */}
       <fieldset className="space-y-2">
-        <legend className="text-[13.5px] font-medium text-ink">Hard constraints</legend>
-        <p className="text-[12.5px] text-ink-faint">
-          Things that cannot change. &ldquo;She does not die.&rdquo; &ldquo;Stay in first
-          person.&rdquo;{' '}
-          <span className="tabular-nums">
+        <legend className="w-full text-[13.5px] font-medium text-ink">
+          Must hold
+          <span className="float-right text-[12.5px] font-normal text-ink-faint tabular-nums">
             {constraints.length} of {REQUEST_EXTRAS.constraintsMax}
           </span>
-          , each under {REQUEST_EXTRAS.constraintMaxChars} characters.
+        </legend>
+        <p className="text-[12.5px] text-ink-faint">
+          Rules a suggestion has to keep, each under {REQUEST_EXTRAS.constraintMaxChars} characters:
+          &ldquo;She does not die.&rdquo; &ldquo;Stay in first person.&rdquo; Helpers tick them off
+          as they write.
         </p>
         {constraints.length > 0 ? (
-          <ul className="space-y-1">
+          <ul className="grid gap-2">
             {constraints.map((constraint, index) => (
-              <li key={index} className="flex items-center gap-2 text-[13.5px] text-ink">
-                <span aria-hidden className="text-ink-faint">
-                  ·
+              <li
+                key={index}
+                className="flex items-center gap-3 rounded-field border border-rule bg-desk px-3 py-2 text-[14px] text-ink"
+              >
+                <span
+                  aria-hidden
+                  className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-cobalt-wash text-[12px] font-bold text-cobalt-ink"
+                >
+                  ✓
                 </span>
-                <span className="flex-1">{constraint}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{constraint}</span>
                 <button
                   type="button"
-                  className="text-[12px] text-ink-faint hover:text-crimson"
+                  className="shrink-0 text-[12.5px] font-semibold text-ink-faint hover:text-vermilion-ink"
                   onClick={() => setConstraints((c) => c.filter((_, i) => i !== index))}
                 >
-                  Remove
+                  Remove<span className="sr-only"> “{constraint}”</span>
                 </button>
               </li>
             ))}
@@ -310,7 +475,7 @@ export function OpenRequestForm({
         ) : null}
         <div className="flex gap-2">
           <Input
-            aria-label="Add a constraint"
+            aria-label="Add a rule"
             value={constraintDraft}
             maxLength={REQUEST_EXTRAS.constraintMaxChars}
             onChange={(event) => setConstraintDraft(event.target.value)}
@@ -357,7 +522,7 @@ export function OpenRequestForm({
               <label className="flex items-center gap-2 text-[13.5px] text-ink-soft">
                 <input
                   type="checkbox"
-                  className="size-4 accent-pencil"
+                  className="size-4 accent-cobalt"
                   checked={readingList.includes(section.lineageId)}
                   disabled={
                     !readingList.includes(section.lineageId) &&
@@ -411,11 +576,11 @@ export function OpenRequestForm({
           </div>
           {/* Item 6.12 — the server's words, before the server has to say them. */}
           {!withinBounds(minWords) || !withinBounds(maxWords) ? (
-            <p role="status" className="text-[13px] text-crimson">
+            <p role="status" className="text-[13px] text-vermilion-ink">
               {WORD_BOUNDS_SENTENCE}
             </p>
           ) : minWords > maxWords ? (
-            <p role="status" className="text-[13px] text-crimson">
+            <p role="status" className="text-[13px] text-vermilion-ink">
               The smallest number has to be smaller than the largest.
             </p>
           ) : null}
@@ -423,15 +588,35 @@ export function OpenRequestForm({
       ) : null}
 
       {failure ? (
-        <p role="alert" className="text-[13.5px] text-crimson">
+        <p role="alert" className="text-[13.5px] text-vermilion-ink">
           {failure.message}
         </p>
       ) : null}
 
-      <Button type="submit" variant="primary" size="lg" disabled={!ready || busy}>
-        {edit ? (busy ? 'Saving' : 'Save the changes') : busy ? 'Opening' : 'Open this for help'}
-      </Button>
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-rule-soft pt-5">
+        {/* The board's way out beside the way on; changing a request has its own. */}
+        {edit ? null : (
+          <Button asChild variant="ghost" size="lg">
+            <Link href={`/s/${slug}`}>Not now</Link>
+          </Button>
+        )}
+        <Button type="submit" variant="primary" size="lg" disabled={!ready || busy}>
+          {edit ? (busy ? 'Saving' : 'Save the changes') : busy ? 'Opening' : 'Open this for help'}
+        </Button>
+      </div>
     </form>
+  )
+
+  if (!aside) return form
+  // The AskForHelp board: the form, and beside it (under it on a phone) what
+  // happens next.
+  return (
+    <div className="mt-8 flex flex-wrap items-start gap-[18px]">
+      <div className="min-w-0 flex-[999_1_560px]">{form}</div>
+      <aside aria-label="About asking for help" className="grid min-w-0 flex-[1_1_280px] gap-3.5">
+        {aside}
+      </aside>
+    </div>
   )
 }
 
@@ -458,7 +643,7 @@ function WordCounter({ count, min, max }: { count: number; min: number; max: num
   return (
     <p
       role="status"
-      className={short || long ? 'text-[12.5px] text-ochre' : 'text-[12.5px] text-ink-faint'}
+      className={short || long ? 'text-[12.5px] text-marigold-ink' : 'text-[12.5px] text-ink-faint'}
     >
       <span className="tabular-nums">{count}</span> words
       {short ? ` — ${String(min - count)} more to go` : null}

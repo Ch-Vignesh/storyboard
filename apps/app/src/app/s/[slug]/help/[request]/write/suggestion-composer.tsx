@@ -1,21 +1,25 @@
 'use client'
 
-import { Button } from '@storyboard/ui/components/button'
+import { Button, buttonVariants } from '@storyboard/ui/components/button'
+import { cardClass } from '@storyboard/ui/components/card'
+import { Notice } from '@storyboard/ui/components/notice'
 import { Textarea } from '@storyboard/ui/components/textarea'
+import { cn } from '@storyboard/ui/cn'
 import { useMutation } from '@tanstack/react-query'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import type { DocFlavour } from '@/lib/doc/schema'
 import { ElementPicker } from '@/components/element-picker'
+import { Icon } from '@/components/icons'
 import { extensionsFor } from '@/lib/doc/tiptap'
 import {
   DRAFT_IDLE_SECONDS,
   SUGGESTION_NOTE_MAX_CHARS,
   SUGGESTION_NOTE_MAX_WORDS,
 } from '@/lib/schemas/constants'
-import { countWords } from '@/lib/schemas/help'
+import { countWords, REQUEST_KINDS, type RequestKind } from '@/lib/schemas/help'
 import { allowanceLine, quotaFull, quotaFullLine, type Allowance } from '@/lib/allowance-words'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { RevisionComparison } from '@/components/revision-comparison'
@@ -32,8 +36,14 @@ import { useTRPC } from '@/trpc/client'
 
 const AUTOSAVE_IDLE_MS = DRAFT_IDLE_SECONDS * 1000
 
+/** A label over a side card's contents, as on the request page. */
+const cardLabel = 'text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase'
+
 /**
- * The suggestion composer (screen 9, FR-6.1 and FR-6.2).
+ * The suggestion composer (screen 9, FR-6.1 and FR-6.2), drawn as the
+ * Composer board (phase 16, item C.8): a header of its own with the saved
+ * state and the two ways out, the private-draft notice, the page with the
+ * word meter, the note, and the side column with what the author asked for.
  *
  * The constraints stay pinned beside the prose while it is written, which is
  * the whole reason FR-5.6 asks for them as a checklist rather than a paragraph
@@ -55,8 +65,13 @@ export function SuggestionComposer({
   minWords,
   maxWords,
   requestTitle,
+  storyTitle,
+  kind,
+  toWhom,
   backHref,
   initialNote,
+  notice,
+  context,
 }: {
   suggestionId: string
   flavour: DocFlavour
@@ -80,15 +95,28 @@ export function SuggestionComposer({
   minWords: number
   maxWords: number
   requestTitle: string
+  /** Where this is, in the header: the story's title beside the request's. */
+  storyTitle: string
+  kind: RequestKind
+  /** Who is told when it is sent: the author's name, or "the authors". */
+  toWhom: string
   backHref: string
+  /** Under the header: a pending deletion, an example story. */
+  notice?: React.ReactNode
+  /** The story so far and the section, drawn on the server, for the side column. */
+  context?: React.ReactNode
 }) {
   const trpc = useTRPC()
   const [words, setWords] = useState(0)
   const [note, setNote] = useState(initialNote)
   // What `persist` sends, read at save time so the callback stays stable.
   const noteRef = useRef(initialNote)
-  // 'waiting': the server could not be reached; tried again (item 8.5).
-  const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'error' | 'waiting'>('idle')
+  // 'waiting': the server could not be reached; tried again (item 8.5). A
+  // draft arrives saved: the page opens one only once it is stored (the
+  // Composer board's "Draft saved"); a sent one being changed says nothing yet.
+  const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'error' | 'waiting'>(
+    change ? 'idle' : 'saved',
+  )
   // Item 8.5 — words kept on this device that the saved draft does not have.
   const [recovered, setRecovered] = useState<LocalCopy | null>(null)
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -99,6 +127,10 @@ export function SuggestionComposer({
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [checked, setChecked] = useState<Set<number>>(new Set())
+  const noteCounter = useId()
+  // Below `lg`, what the author asked for folds; it starts open (item 4.5).
+  const [askedOpen, setAskedOpen] = useState(true)
+  const askedId = useId()
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // A count of changes and the count the last save captured, as in the section
@@ -264,55 +296,90 @@ export function SuggestionComposer({
     baseRevisionId !== null && headRevisionId !== null && baseRevisionId !== headRevisionId
   const [showChange, setShowChange] = useState(false)
   const [confirmBehind, setConfirmBehind] = useState(false)
+  // Phase 16, item C.8 — the Composer board asks before sending, and says it
+  // went; changing a sent one does neither, it saves and goes back.
+  const [confirmSend, setConfirmSend] = useState(false)
+  const [sentOpen, setSentOpen] = useState(false)
   const router = useRouter()
   const rebase = useMutation(
     trpc.suggestion.rebase.mutationOptions({ onSuccess: () => router.refresh() }),
   )
 
-  async function send() {
+  /** Sends what is saved, or saves the change. True when it went. */
+  async function send(): Promise<boolean> {
     // What is sent is what is saved, so the latest words are saved first, and
     // nothing goes if they could not be. `send` used to start the save and
     // not wait for it, so the last seconds of typing could be missing from
     // what the author read, and the word count checked was the old one
     // (phase 12 audit).
     if (timer.current) clearTimeout(timer.current)
-    if (!(await persist())) return
+    if (!(await persist())) return false
     try {
       if (change) {
         // Item 6.7 — the whole of it at once; the server refuses if an author
         // opened it meanwhile.
-        if (!editor) return
+        if (!editor) return false
         await edit.mutateAsync({
           suggestionId,
           contentJson: editor.getJSON(),
           note: note.trim() || undefined,
         })
+        setSent(true)
+        window.location.href = backHref
       } else {
         await submit.mutateAsync({ suggestionId, note: note.trim() || undefined })
+        setSent(true)
       }
-      setSent(true)
-      window.location.href = backHref
+      return true
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not send.')
+      return false
     }
   }
 
-  if (!editor) return <p className="text-[13.5px] text-ink-faint">Loading the editor…</p>
+  /** "Leave it as a draft", and the way back: a draft is left once it is saved. */
+  function leave(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (change || sent) return
+    // If the save fails, leaving meets the browser's own question rather than
+    // losing the words.
+    event.preventDefault()
+    void persistRef.current().then(() => window.location.assign(backHref))
+  }
+
+  if (!editor) {
+    return (
+      <main id="main" tabIndex={-1} className="px-6 py-10 outline-none">
+        <p className="text-[14px] text-ink-faint">Loading the editor…</p>
+      </main>
+    )
+  }
+
+  const kindLabel = REQUEST_KINDS.find((option) => option.value === kind)?.label ?? ''
+  const savedWords =
+    saved === 'saving'
+      ? 'Saving'
+      : saved === 'saved'
+        ? 'Draft saved'
+        : saved === 'waiting'
+          ? KEPT_ON_DEVICE
+          : ''
+  // The meter: how far into the length asked for, and past it.
+  const meterShare = Math.min(1, words / Math.max(1, maxWords))
 
   // FR-5.6 — what must hold, and the tone. Pinned beside the prose from `lg`
   // up; above the editor below it (item 4.5), never under the Send button.
   const asked = (
-    <>
+    <div className="space-y-4">
       {constraints.length > 0 ? (
-        <div className="border border-ochre/35 bg-ochre-wash px-4 py-3.5">
-          <h2 className="text-[12px] font-medium tracking-wide text-ochre uppercase">Must hold</h2>
-          <ul className="mt-2.5 space-y-2">
+        <section className={cn(cardClass, 'px-5 py-4')}>
+          <h2 className={cardLabel}>Must hold</h2>
+          <ul className="mt-3 space-y-2.5">
             {constraints.map((constraint, index) => (
               <li key={index}>
-                <label className="flex items-start gap-2.5 text-[13.5px] leading-snug text-ink">
+                <label className="flex items-start gap-2.5 text-[14px] leading-snug text-ink">
                   <input
                     type="checkbox"
-                    className="mt-0.5 size-4 shrink-0 accent-ochre"
+                    className="mt-0.5 size-4 shrink-0 accent-cobalt"
                     checked={checked.has(index)}
                     onChange={(event) =>
                       setChecked((current) => {
@@ -323,321 +390,488 @@ export function SuggestionComposer({
                       })
                     }
                   />
-                  <span>{constraint}</span>
+                  <span className={checked.has(index) ? 'text-ink-faint line-through' : undefined}>
+                    {constraint}
+                  </span>
                 </label>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[11.5px] leading-relaxed text-ochre/80">
+          <p className="mt-3 text-[12.5px] leading-relaxed text-ink-faint">
             Ticking these is for you. Nobody else sees it.
           </p>
-        </div>
+        </section>
       ) : null}
 
-      {toneNotes ? (
-        <div className="mt-4 border border-rule bg-paper-sunk px-4 py-3.5">
-          <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">Tone</h2>
-          <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-line text-ink-soft">
-            {toneNotes}
-          </p>
-        </div>
+      {toneNotes || characterNotes ? (
+        <section className={cn(cardClass, 'px-5 py-4')}>
+          {toneNotes ? (
+            <>
+              <h2 className={cardLabel}>Tone</h2>
+              <p className="mt-2 text-[14.5px] leading-relaxed whitespace-pre-line text-ink-soft">
+                {toneNotes}
+              </p>
+            </>
+          ) : null}
+          {/* Item 6.2 — the people, under their own heading. */}
+          {characterNotes ? (
+            <>
+              <h2 className={cn(cardLabel, toneNotes ? 'mt-4' : null)}>Characters</h2>
+              <p className="mt-2 text-[14.5px] leading-relaxed whitespace-pre-line text-ink-soft">
+                {characterNotes}
+              </p>
+            </>
+          ) : null}
+        </section>
       ) : null}
-
-      {/* Item 6.2 — the people, under their own heading. */}
-      {characterNotes ? (
-        <div className="mt-4 border border-rule bg-paper-sunk px-4 py-3.5">
-          <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">
-            Characters
-          </h2>
-          <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-line text-ink-soft">
-            {characterNotes}
-          </p>
-        </div>
-      ) : null}
-    </>
+    </div>
   )
+  const hasAsked = constraints.length > 0 || Boolean(toneNotes) || Boolean(characterNotes)
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_17rem]">
-      <div>
-        <h1 className="font-manuscript text-[24px] leading-tight font-medium text-ink">
-          {requestTitle}
-        </h1>
-        {/* Item 6.3 (FR-5.6) — the ask, its first lines, then all of it. */}
-        <p
-          className={
-            askOpen
-              ? 'mt-2 max-w-measure text-[13.5px] leading-relaxed whitespace-pre-line text-ink-soft'
-              : 'mt-2 line-clamp-3 max-w-measure text-[13.5px] leading-relaxed text-ink-soft'
-          }
-        >
-          {ask}
-        </p>
-        {ask.length > REQUEST_ASK_PREVIEW_CHARS ? (
-          <button
-            type="button"
-            className="text-[12.5px] text-pencil hover:underline"
-            aria-expanded={askOpen}
-            onClick={() => setAskOpen((was) => !was)}
-          >
-            {askOpen ? 'Show less' : 'Read all'}
-          </button>
-        ) : null}
-
-        {behind && baseRevisionId && headRevisionId ? (
-          <div className="mt-3 border-l-2 border-ochre bg-ochre-wash px-4 py-3 text-[13.5px] leading-relaxed text-ink">
-            <p>
-              The section has changed since you started.
-              {rewrite
-                ? ' Your words stay as they are; only what they are read against moves.'
-                : ''}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                className="text-pencil hover:underline"
-                aria-expanded={showChange}
-                onClick={() => setShowChange((was) => !was)}
-              >
-                {showChange ? 'Hide what changed' : 'What changed'}
-              </button>
-              {/* A sent suggestion being changed stays against the text it
-                  was sent for: the server moves only drafts, and refused the
-                  button this offered (2026-10-24 final pass). */}
-              {change ? (
-                <span className="text-ink-soft">Yours stays against the text it was sent for.</span>
-              ) : (
-                <button
-                  type="button"
-                  className="text-pencil hover:underline disabled:text-ink-faint"
-                  disabled={rebase.isPending}
-                  onClick={() => rebase.mutate({ suggestionId })}
-                >
-                  Update my draft to the new text
-                </button>
-              )}
-            </div>
-            {rebase.isError ? (
-              <p role="alert" className="mt-2 text-[13px] text-crimson">
-                {rebase.error.message}
-              </p>
-            ) : null}
-            {showChange ? (
-              <div className="mt-3">
-                <RevisionComparison
-                  baseId={baseRevisionId}
-                  targetId={headRevisionId}
-                  leftLabel="When you started"
-                  rightLabel="Now"
-                />
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="mt-2 flex items-center gap-3 text-[12.5px]">
-          <span
-            className={inBounds ? 'text-ink-faint' : 'text-ochre'}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="tabular-nums">{words}</span> of {minWords}–{maxWords} words
-          </span>
-          <span className={saved === 'waiting' ? 'text-ochre' : 'text-ink-faint'}>
-            {saved === 'saving'
-              ? 'Saving'
-              : saved === 'saved'
-                ? 'Draft saved'
-                : saved === 'waiting'
-                  ? KEPT_ON_DEVICE
-                  : ''}
-          </span>
-        </div>
-
-        {/* FR-6.1 — nothing here is visible to anyone until it is sent. */}
-        <p className="mt-4 border-l-2 border-pencil bg-pencil-wash px-4 py-2.5 text-[13px] text-ink">
-          This is a private draft. Nobody can see it until you send it.
-        </p>
-
-        {/* FR-4.2 — a suggestion for a script is written element by element,
-            as the script is (decision 0040). */}
-        {flavour === 'screenplay' ? (
-          <div className="mt-4">
-            <ElementPicker editor={editor} />
-          </div>
-        ) : null}
-
-        {/* Item 8.5 — words this device kept that the saved draft does not have. */}
-        {recovered ? (
-          <div className="mt-4 border-l-2 border-pencil bg-pencil-wash px-4 py-3 text-[13px] text-ink">
-            <p>
-              This device kept words you wrote here on{' '}
-              {new Date(recovered.at).toLocaleString('en-GB', {
-                day: 'numeric',
-                month: 'long',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              that were never saved.
-            </p>
-            <div className="mt-2 flex items-center gap-3">
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  if (!editor) return
-                  editor.commands.setContent(
-                    recovered.contentJson as Parameters<typeof editor.commands.setContent>[0],
-                  )
-                  edits.current += 1
-                  keepLocalCopy(localKey, editor.getJSON())
-                  setWords(countWords(editor.getText()))
-                  setRecovered(null)
-                  void persist()
-                }}
-              >
-                Put them back
-              </Button>
-              <button
-                type="button"
-                className="text-[12.5px] text-ink-faint underline-offset-2 hover:text-ink hover:underline"
-                onClick={() => {
-                  forgetLocalCopy(localKey)
-                  setRecovered(null)
-                }}
-              >
-                Throw them away
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="manuscript mt-6 max-w-measure">
-          <EditorContent editor={editor} />
-        </div>
-
-        <div className="mt-8 space-y-2 border-t border-rule pt-6">
-          <label htmlFor="note" className="text-[13.5px] font-medium text-ink">
-            A note to the author
-          </label>
-          <p className="text-[12.5px] text-ink-faint">
-            Optional. What you were going for. Shown above your prose when they read it.
-          </p>
-          <Textarea
-            id="note"
-            rows={3}
-            maxLength={SUGGESTION_NOTE_MAX_CHARS}
-            value={note}
-            onChange={(event) => {
-              setNote(event.target.value)
-              // Saved with the draft, like the prose, so leaving keeps it
-              // (item 1.11).
-              noteRef.current = event.target.value
-              edits.current += 1
-              if (timer.current) clearTimeout(timer.current)
-              timer.current = setTimeout(() => void persist(), AUTOSAVE_IDLE_MS)
-            }}
-            // Saved on leaving the box too, as the prose is: the timer alone
-            // lost a note typed in the three seconds before "Leave it as a
-            // draft" (2026-10-26 final pass).
-            onBlur={() => void persist()}
-          />
-          <p
-            className={
-              noteWords > SUGGESTION_NOTE_MAX_WORDS
-                ? 'text-[12.5px] text-ochre'
-                : 'text-[12.5px] text-ink-faint'
-            }
-          >
-            <span className="tabular-nums">{noteWords}</span> of {SUGGESTION_NOTE_MAX_WORDS} words
-          </p>
-        </div>
-
-        {error ? (
-          <p role="alert" className="mt-3 text-[13px] text-crimson">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="mt-6 flex items-center gap-3">
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={!canSend}
-            onClick={() => {
-              if (behind && !change) setConfirmBehind(true)
-              else void send()
-            }}
-          >
-            {change
-              ? edit.isPending
-                ? 'Saving'
-                : 'Save the change'
-              : submit.isPending
-                ? 'Sending'
-                : 'Send this to the author'}
-          </Button>
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 border-b border-rule bg-card/95 backdrop-blur print:hidden">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:px-6">
           <a
             href={backHref}
-            className="text-[13.5px] text-pencil hover:underline"
-            onClick={(event) => {
-              if (change) return
-              // A draft is left once it is saved. If the save fails, leaving
-              // meets the browser's own question below rather than losing it.
-              event.preventDefault()
-              void persistRef.current().then(() => window.location.assign(backHref))
+            onClick={leave}
+            className={cn(buttonVariants({ variant: 'ghost' }), '-ml-1 px-3 no-underline')}
+          >
+            <Icon name="arrow-left" className="size-4" />
+            Back to the request
+          </a>
+          <span className="hidden min-w-0 truncate text-[14px] text-ink-faint lg:block">
+            {storyTitle} · {requestTitle}
+          </span>
+          <div className="flex-1" />
+          {/* Item 8.5 — said where it can be seen while writing. */}
+          <span
+            role="status"
+            className={cn(
+              'inline-flex items-center gap-1.5 text-[13px] font-semibold',
+              saved === 'waiting' ? 'text-marigold-ink' : 'text-leaf-ink',
+            )}
+          >
+            {savedWords ? (
+              <>
+                {saved === 'saved' ? (
+                  <span aria-hidden className="size-2 rounded-full bg-leaf" />
+                ) : null}
+                {savedWords}
+              </>
+            ) : null}
+          </span>
+          {change ? null : (
+            <a
+              href={backHref}
+              onClick={leave}
+              className={cn(buttonVariants({ variant: 'ghost' }), 'no-underline')}
+            >
+              Leave it as a draft
+            </a>
+          )}
+          <Button
+            variant="primary"
+            disabled={!canSend}
+            busy={submit.isPending || edit.isPending}
+            onClick={() => {
+              if (change) void send()
+              else if (behind) setConfirmBehind(true)
+              else setConfirmSend(true)
             }}
           >
-            {change ? 'Back without changing it' : 'Leave it as a draft'}
-          </a>
+            {change ? 'Save the change' : 'Send this to the author'}
+          </Button>
         </div>
-        <ConfirmDialog
-          open={confirmBehind}
-          title="Send it against the new text?"
-          confirmLabel="Send it anyway"
-          busy={submit.isPending}
-          error={submit.error}
-          onCancel={() => setConfirmBehind(false)}
-          onConfirm={() => {
-            setConfirmBehind(false)
-            void send()
-          }}
-        >
-          <p>
-            The section changed since you started this. The author will read your words against what
-            it says now, and may find them out of step with it.
-          </p>
-          <p>Update my draft to the new text, above, moves it first; your words stay yours.</p>
-        </ConfirmDialog>
-        {allowance ? (
-          <p className="mt-2 text-[12.5px] text-ink-faint">
-            {allowanceLine(allowance)}
-            {full ? ` ${quotaFullLine(allowance)}` : ''}
-          </p>
-        ) : null}
-        {!inBounds ? (
-          <p className="mt-2 text-[12.5px] text-ochre">
-            {words < minWords
-              ? `${String(minWords - words)} more words before you can send it.`
-              : `${String(words - maxWords)} words over the limit.`}
-          </p>
+      </header>
+      {notice}
+
+      <div className="mx-auto grid w-full max-w-[1360px] flex-1 gap-6 px-4 pt-5 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <main id="main" tabIndex={-1} className="min-w-0 outline-none">
+          {/* FR-6.1 — nothing here is visible to anyone until it is sent. */}
+          <Notice tone="warning" className="flex items-center gap-3">
+            <Icon name="lock" className="size-[18px]" />
+            {change
+              ? 'You are changing what you sent. The author has not opened it yet.'
+              : 'This is a private draft. Nobody can see it until you send it.'}
+          </Notice>
+
+          {/* Item 8.5 — words this device kept that the saved draft does not have. */}
+          {recovered ? (
+            <Notice tone="info" className="mt-4">
+              <p>
+                This device kept words you wrote here on{' '}
+                {new Date(recovered.at).toLocaleString('en-GB', {
+                  day: 'numeric',
+                  month: 'long',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}{' '}
+                that were never saved.
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    if (!editor) return
+                    editor.commands.setContent(
+                      recovered.contentJson as Parameters<typeof editor.commands.setContent>[0],
+                    )
+                    edits.current += 1
+                    keepLocalCopy(localKey, editor.getJSON())
+                    setWords(countWords(editor.getText()))
+                    setRecovered(null)
+                    void persist()
+                  }}
+                >
+                  Put them back
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    forgetLocalCopy(localKey)
+                    setRecovered(null)
+                  }}
+                >
+                  Throw them away
+                </Button>
+              </div>
+            </Notice>
+          ) : null}
+
+          {behind && baseRevisionId && headRevisionId ? (
+            <Notice tone="warning" className="mt-4">
+              <p>
+                The section has changed since you started.
+                {rewrite
+                  ? ' Your words stay as they are; only what they are read against moves.'
+                  : ''}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-expanded={showChange}
+                  onClick={() => setShowChange((was) => !was)}
+                >
+                  {showChange ? 'Hide what changed' : 'What changed'}
+                </Button>
+                {/* A sent suggestion being changed stays against the text it
+                    was sent for: the server moves only drafts, and refused the
+                    button this offered (2026-10-24 final pass). */}
+                {change ? (
+                  <span>Yours stays against the text it was sent for.</span>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    busy={rebase.isPending}
+                    onClick={() => rebase.mutate({ suggestionId })}
+                  >
+                    Update my draft to the new text
+                  </Button>
+                )}
+              </div>
+              {rebase.isError ? (
+                <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
+                  {rebase.error.message}
+                </p>
+              ) : null}
+              {showChange ? (
+                <div className="mt-3 rounded-[12px] bg-card p-3 text-ink">
+                  <RevisionComparison
+                    baseId={baseRevisionId}
+                    targetId={headRevisionId}
+                    leftLabel="When you started"
+                    rightLabel="Now"
+                  />
+                </div>
+              ) : null}
+            </Notice>
+          ) : null}
+
+          <div className="mt-4 rounded-page bg-card px-[clamp(20px,4vw,52px)] py-[clamp(24px,4vw,48px)] shadow-page">
+            <p className="text-[12px] font-bold tracking-[0.12em] text-cobalt-ink uppercase">
+              {change ? 'Your version, sent' : 'Your version'} · {kindLabel}
+            </p>
+            <h1 className="mt-2.5 font-display text-[clamp(1.6rem,3vw,1.875rem)] leading-tight font-semibold text-ink">
+              {requestTitle}
+            </h1>
+            {/* Item 6.3 (FR-5.6) — the ask, its first lines, then all of it. */}
+            <p
+              className={cn(
+                'mt-2.5 max-w-measure text-[15px] leading-relaxed text-ink-soft',
+                askOpen ? 'whitespace-pre-line' : 'line-clamp-3',
+              )}
+            >
+              {ask}
+            </p>
+            {ask.length > REQUEST_ASK_PREVIEW_CHARS ? (
+              <button
+                type="button"
+                className="mt-1 text-[14px] font-semibold text-cobalt hover:underline"
+                aria-expanded={askOpen}
+                onClick={() => setAskOpen((was) => !was)}
+              >
+                {askOpen ? 'Show less' : 'Read all'}
+              </button>
+            ) : null}
+
+            {/* FR-4.2 — a suggestion for a script is written element by
+                element, as the script is (decision 0040). */}
+            {flavour === 'screenplay' ? (
+              <div className="mt-5">
+                <ElementPicker editor={editor} />
+              </div>
+            ) : null}
+
+            <div className="manuscript mt-6">
+              <EditorContent editor={editor} />
+            </div>
+
+            {/* The meter: the count, the length asked for, and how far in. */}
+            <div className="mt-6">
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[13px] font-semibold">
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={inBounds ? 'text-leaf-ink' : 'text-marigold-ink'}
+                >
+                  <span className="tabular-nums">{words}</span> of {minWords}–{maxWords} words
+                </span>
+                {inBounds ? (
+                  <span className="text-leaf-ink">Within what was asked.</span>
+                ) : (
+                  <span className="text-marigold-ink">
+                    {words < minWords
+                      ? `${String(minWords - words)} more words before you can send it.`
+                      : `${String(words - maxWords)} words over the limit.`}
+                  </span>
+                )}
+              </div>
+              {/* The Composer board: marigold until it is long enough, leaf
+                  inside the length asked for, marigold again past it. */}
+              <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-mist">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-[width] duration-200',
+                    inBounds ? 'bg-leaf' : 'bg-marigold',
+                  )}
+                  style={{ width: `${String(Math.round(meterShare * 100))}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <section className={cn(cardClass, 'mt-4 px-5 py-5 sm:px-[22px]')}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <label htmlFor="note" className="text-[15px] font-bold text-ink">
+                A note to the author
+              </label>
+              <span
+                id={noteCounter}
+                className={cn(
+                  'text-[13px]',
+                  noteWords > SUGGESTION_NOTE_MAX_WORDS ? 'text-marigold-ink' : 'text-ink-faint',
+                )}
+              >
+                <span className="tabular-nums">{noteWords}</span> of {SUGGESTION_NOTE_MAX_WORDS}{' '}
+                words
+              </span>
+            </div>
+            <p className="mt-1 text-[13px] text-ink-faint">
+              Optional. What you were going for. Shown above your prose when they read it.
+            </p>
+            <Textarea
+              id="note"
+              rows={3}
+              className="mt-3"
+              aria-describedby={noteCounter}
+              maxLength={SUGGESTION_NOTE_MAX_CHARS}
+              value={note}
+              onChange={(event) => {
+                setNote(event.target.value)
+                // Saved with the draft, like the prose, so leaving keeps it
+                // (item 1.11).
+                noteRef.current = event.target.value
+                edits.current += 1
+                if (timer.current) clearTimeout(timer.current)
+                timer.current = setTimeout(() => void persist(), AUTOSAVE_IDLE_MS)
+              }}
+              // Saved on leaving the box too, as the prose is: the timer alone
+              // lost a note typed in the three seconds before "Leave it as a
+              // draft" (2026-10-26 final pass).
+              onBlur={() => void persist()}
+            />
+          </section>
+
+          {error ? (
+            <p role="alert" className="mt-3 text-[13.5px] text-vermilion-ink">
+              {error}
+            </p>
+          ) : null}
+          {allowance ? (
+            <p className="mt-3 text-[13px] text-ink-faint">
+              {allowanceLine(allowance)}
+              {full ? ` ${quotaFullLine(allowance)}` : ''}
+            </p>
+          ) : null}
+        </main>
+
+        {/* FR-5.6 — pinned beside the prose from `lg` up, so they stay in
+            view while it is written. Below it (item 4.5) the same column
+            comes first, above the editor, behind a toggle that starts open.
+            Drawn once, so a checkbox has one state and every heading is said
+            once. */}
+        {hasAsked || context ? (
+          <aside
+            aria-label="What the author asked for"
+            className="order-first self-start lg:sticky lg:top-20 lg:order-none"
+          >
+            <button
+              type="button"
+              aria-expanded={askedOpen}
+              aria-controls={askedId}
+              onClick={() => setAskedOpen((was) => !was)}
+              className="flex w-full items-center justify-between rounded-[12px] bg-well px-4 py-3 text-[14px] font-bold text-ink lg:hidden"
+            >
+              What the author asked for
+              <Icon
+                name="chevron-down"
+                className={cn('size-4 transition-transform', askedOpen && 'rotate-180')}
+              />
+            </button>
+            <div
+              id={askedId}
+              className={cn('mt-3 space-y-4 lg:mt-0 lg:block', askedOpen ? 'block' : 'hidden')}
+            >
+              {asked}
+              {context}
+            </div>
+          </aside>
         ) : null}
       </div>
 
-      {/* FR-5.6 — pinned, so they stay visible while the prose is written.
-          Below `lg` (item 4.5) the same panel sits first, above the editor,
-          as a disclosure that starts open: the same checkboxes, one state. */}
-      {constraints.length > 0 || toneNotes || characterNotes ? (
-        <aside className="order-first lg:sticky lg:top-8 lg:order-none lg:self-start">
-          <details open className="lg:hidden">
-            <summary className="cursor-pointer text-[12px] font-medium tracking-wide text-ink-faint uppercase">
-              What the author asked for
-            </summary>
-            <div className="mt-3">{asked}</div>
-          </details>
-          <div className="hidden lg:block">{asked}</div>
-        </aside>
-      ) : null}
+      <ConfirmDialog
+        open={confirmSend}
+        title={`Send it to ${toWhom}?`}
+        confirmLabel="Send it"
+        cancelLabel="Keep writing"
+        busy={submit.isPending}
+        onCancel={() => setConfirmSend(false)}
+        onConfirm={() => {
+          void send().then((went) => {
+            setConfirmSend(false)
+            if (went) setSentOpen(true)
+          })
+        }}
+      >
+        <ul>
+          <li>
+            {toWhom === 'the authors' ? 'The authors are' : `${toWhom} is`} told, and decide
+            {toWhom === 'the authors' ? '' : 's'} whether to accept it.
+          </li>
+          <li>You can change it until it is opened.</li>
+          {allowance ? (
+            <li>
+              {allowance.quota === null
+                ? `It takes one of today's ${String(allowance.sendsLeftToday)} sends.`
+                : `It takes one of your ${String(allowance.quota)} places waiting on this story, and one of today's ${String(allowance.sendsLeftToday)} sends.`}
+            </li>
+          ) : null}
+        </ul>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmBehind}
+        title="Send it against the new text?"
+        confirmLabel="Send it anyway"
+        busy={submit.isPending}
+        error={submit.error}
+        onCancel={() => setConfirmBehind(false)}
+        onConfirm={() => {
+          void send().then((went) => {
+            setConfirmBehind(false)
+            if (went) setSentOpen(true)
+          })
+        }}
+      >
+        <p>
+          The section changed since you started this. The author will read your words against what
+          it says now, and may find them out of step with it.
+        </p>
+        <p>Update my draft to the new text, above, moves it first; your words stay yours.</p>
+      </ConfirmDialog>
+      <SentDialog open={sentOpen} toWhom={toWhom} backHref={backHref} />
     </div>
+  )
+}
+
+/**
+ * The Composer board's last step: it went, what happens now, and where next.
+ * Escape, like the button, goes back to the request, where it is listed as
+ * waiting: the draft this page was for is no longer a draft.
+ */
+function SentDialog({
+  open,
+  toWhom,
+  backHref,
+}: {
+  open: boolean
+  toWhom: string
+  backHref: string
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const primary = useRef<HTMLAnchorElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element || !open || element.open) return
+    element.showModal()
+    primary.current?.focus()
+  }, [open])
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        window.location.assign(backHref)
+      }}
+      className="m-auto w-[min(92vw,30rem)] rounded-panel border-0 bg-card p-7 text-center text-ink shadow-dialog backdrop:bg-ink/50 sm:p-8"
+    >
+      {open ? (
+        <>
+          <span className="inline-flex size-16 items-center justify-center rounded-full bg-leaf-wash text-leaf-ink">
+            <Icon name="check" className="size-[30px]" />
+          </span>
+          <h2 id={titleId} className="mt-4 font-display text-[28px] leading-tight font-semibold">
+            Sent to {toWhom}
+          </h2>
+          <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">
+            You will hear when they decide. If they accept it, your name goes on the passage for
+            good.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <a
+              href="/browse"
+              className={cn(buttonVariants({ variant: 'secondary' }), 'no-underline')}
+            >
+              Find another passage
+            </a>
+            <a
+              ref={primary}
+              href={backHref}
+              className={cn(buttonVariants({ variant: 'primary' }), 'no-underline')}
+            >
+              Back to the request
+            </a>
+          </div>
+        </>
+      ) : null}
+    </dialog>
   )
 }

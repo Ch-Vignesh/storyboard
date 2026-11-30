@@ -32,7 +32,7 @@ export function RevisionComparison({
     // The earlier version can be one written while the story was private,
     // which a reader may not see (decisions 0007 and 0039).
     return (
-      <p role="alert" className="mt-3 text-[13px] text-crimson">
+      <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
         {comparison.error.message}
       </p>
     )

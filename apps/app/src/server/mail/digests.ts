@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@storyboard/db'
+import { Prisma, type PrismaClient } from '@storyboard/db'
 
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
@@ -524,19 +524,34 @@ export async function runQuietNudge(
 
     // The in-app row first: it is the delivery that cannot be turned off, and
     // it is also what stops this request being nudged again.
-    await db.notification.create({
-      data: {
-        userId: request.openedById,
-        type: 'REQUEST_QUIET_SEVEN_DAYS',
-        payload: {
-          requestId: request.id,
-          requestPublicId: request.publicId,
-          slug: request.storyboard.slug,
-          title: request.title,
+    try {
+      await db.notification.create({
+        data: {
+          userId: request.openedById,
+          type: 'REQUEST_QUIET_SEVEN_DAYS',
+          payload: {
+            requestId: request.id,
+            requestPublicId: request.publicId,
+            slug: request.storyboard.slug,
+            title: request.title,
+          },
+          emailedAt: new Date(),
         },
-        emailedAt: new Date(),
-      },
-    })
+      })
+    } catch (error) {
+      // Its author's row went between the read and this write: one request
+      // goes unnudged, and the run goes on, as it does for a failed send. A
+      // test cleaning up its accounts beside this run did it (2026-10-31).
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        log.warn(
+          { event: 'digest.quietNudge.gone', requestId: request.id },
+          'the request’s author is gone; not nudged',
+        )
+        skipped += 1
+        continue
+      }
+      throw error
+    }
 
     if (await emailAllowed(db, request.openedById, 'REQUEST_QUIET_SEVEN_DAYS')) {
       const went = await run.send(

@@ -94,20 +94,23 @@ export function ConfirmDialog({
         if (busy) dialog.current?.showModal()
         else onCancel()
       }}
-      className="m-auto w-[min(92vw,28rem)] rounded-control border border-rule bg-paper p-6 text-ink shadow-lift backdrop:bg-ink/40"
+      className="m-auto w-[min(92vw,30rem)] rounded-panel border-0 bg-card p-6 text-ink shadow-dialog backdrop:bg-ink/50 sm:p-7"
     >
       {/* Drawn only while open: a closed dialog's words would otherwise sit
           hidden in the page, found by searches and read by nobody. */}
       {open ? (
         <>
-          <h2 id={titleId} className="font-manuscript text-[20px] leading-tight font-medium">
+          <h2 id={titleId} className="font-display text-[26px] leading-tight font-semibold">
             {title}
           </h2>
-          <div id={bodyId} className="mt-3 space-y-2 text-[14px] leading-relaxed text-ink-soft">
+          <div
+            id={bodyId}
+            className="mt-3 space-y-2 text-[15px] leading-relaxed text-ink-soft [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5"
+          >
             {children}
           </div>
           {shown ? (
-            <p role="alert" className="mt-3 text-[13.5px] leading-relaxed text-crimson">
+            <p role="alert" className="mt-3 text-[13.5px] leading-relaxed text-vermilion-ink">
               {shown}
             </p>
           ) : null}
@@ -117,7 +120,7 @@ export function ConfirmDialog({
             </Button>
             <Button
               type="button"
-              variant={destructive ? 'destructive' : 'primary'}
+              variant={destructive ? 'danger' : 'primary'}
               disabled={busy}
               onClick={onConfirm}
             >

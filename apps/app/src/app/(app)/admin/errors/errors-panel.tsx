@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { formatInZone } from '@/lib/time-zone'
 import { useTRPC } from '@/trpc/client'
 
+import { QuietCard } from '../quiet-card'
+
 /**
  * Phase 14, item 10.1 (NFR-7, D-10) — one entry per kind of fault: where it
  * happened, the error, how often and since when, whether the administrators
@@ -19,7 +21,7 @@ export function ErrorsPanel({ timeZone }: { timeZone: string }) {
     <section aria-labelledby="errors-heading" className="mt-8">
       <h2
         id="errors-heading"
-        className="text-[12px] font-medium tracking-wide text-ink-faint uppercase"
+        className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase"
       >
         Kinds of error
       </h2>
@@ -27,16 +29,16 @@ export function ErrorsPanel({ timeZone }: { timeZone: string }) {
       {isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Reading…</p>
       ) : error ? (
-        <p role="alert" className="mt-4 text-[13px] text-crimson">
+        <p role="alert" className="mt-4 text-[13px] text-vermilion-ink">
           {error.message}
         </p>
       ) : data.kinds.length === 0 ? (
-        <p className="mt-3 text-[14px] text-ink-soft">
-          None. Nothing has failed that the code did not expect.
-        </p>
+        <QuietCard title="No server errors kept" good className="mt-4">
+          Nothing has failed that the code did not expect.
+        </QuietCard>
       ) : (
         <>
-          <ul className="mt-4 divide-y divide-rule border-y border-rule">
+          <ul className="mt-4 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
             {data.kinds.map((kind) => (
               <li key={kind.fingerprint} className="py-3">
                 <p className="font-mono text-[13px] break-all text-ink">
@@ -53,10 +55,10 @@ export function ErrorsPanel({ timeZone }: { timeZone: string }) {
                 </p>
                 {kind.stack ? (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-[12.5px] text-pencil">
+                    <summary className="cursor-pointer text-[12.5px] text-cobalt">
                       The top of the stack
                     </summary>
-                    <pre className="mt-2 overflow-x-auto bg-paper-sunk p-3 font-mono text-[12px] leading-relaxed text-ink-soft">
+                    <pre className="mt-2 overflow-x-auto rounded-[12px] bg-mist p-3 font-mono text-[12px] leading-relaxed text-ink-soft">
                       {kind.stack}
                     </pre>
                   </details>

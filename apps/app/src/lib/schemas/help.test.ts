@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  closesByItselfOn,
   closesOn,
+  countWords,
   createRequestSchema,
+  lastWords,
   suggestionStateLabel,
   waitsOnClosedRequest,
   WORD_BOUNDS_SENTENCE,
@@ -49,6 +52,35 @@ describe('closesOn', () => {
     expect(closesOn(new Date('2026-10-18T09:30:00Z')).toISOString()).toBe(
       '2026-11-17T09:30:00.000Z',
     )
+  })
+
+  // Item 0.1 of the languages and redesign plan: an example stays open, so
+  // nothing may print a day it closes on.
+  it('has no day for a request on a seeded story', () => {
+    const openedAt = new Date('2026-10-12T09:30:00Z')
+    expect(closesByItselfOn({ openedAt, storyboard: { isSeed: true } })).toBeNull()
+    expect(closesByItselfOn({ openedAt, storyboard: { isSeed: false } })).toEqual(
+      closesOn(openedAt),
+    )
+  })
+})
+
+/** Decision 0057 — the story so far, taken from the story's own sections. */
+describe('lastWords', () => {
+  it('leaves a text within the bound as it is', () => {
+    expect(lastWords('The harbour was empty.', 10)).toEqual({
+      text: 'The harbour was empty.',
+      trimmed: false,
+    })
+  })
+
+  it('keeps the end of a longer one, the words nearest the passage, and counts the bound', () => {
+    const text = Array.from({ length: 12 }, (_, index) => `word${String(index + 1)}`).join(' ')
+    const cut = lastWords(`${text}\n\nThe last line — said.`, 6)
+    expect(cut.trimmed).toBe(true)
+    expect(cut.text).toBe('… word11 word12\n\nThe last line — said.')
+    // The ellipsis and the dash are not words; six are left.
+    expect(countWords(cut.text)).toBe(6)
   })
 })
 

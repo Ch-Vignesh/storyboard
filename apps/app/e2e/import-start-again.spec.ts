@@ -42,7 +42,7 @@ test('a script comes in as a screenplay, and starting again starts clean', async
   // 8.4 — .fountain is preselected as a screenplay.
   await page.getByLabel('Your manuscript').setInputFiles(file)
   await expect(page.getByRole('heading', { name: /is this where the chapters are/i })).toBeVisible()
-  await expect(page.getByLabel('What is it?')).toHaveValue('SCREENPLAY')
+  await expect(page.getByRole('radio', { name: /^Screenplay\b/u })).toBeChecked()
   await expect(page).toHaveURL(/\/import\?job=/u)
 
   // 8.9 — starting again clears the address, so a reload is a fresh start.

@@ -77,7 +77,7 @@ function PendingBar() {
   return (
     <span
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-pencil motion-safe:animate-pulse"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-cobalt motion-safe:animate-pulse"
     />
   )
 }

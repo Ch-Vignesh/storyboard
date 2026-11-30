@@ -56,19 +56,23 @@ export function ChooseUsernameForm({ next = '/' }: { next?: string }) {
 
   return (
     <form
-      className="mt-8 space-y-5"
+      className="mt-7 space-y-6"
       onSubmit={(event) => {
         event.preventDefault()
         if (canSubmit) chooseUsername.mutate({ username: candidate })
       }}
     >
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="username">Username</Label>
-        <div className="flex items-center gap-1.5">
-          <span aria-hidden className="text-[15px] text-ink-faint">
+        <div className="relative">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[17px] font-bold text-ink-faint"
+          >
             @
           </span>
           <Input
+            className="h-[54px] pl-10 text-[17px] font-semibold sm:text-[17px]"
             id="username"
             name="username"
             autoComplete="off"
@@ -82,28 +86,35 @@ export function ChooseUsernameForm({ next = '/' }: { next?: string }) {
             aria-describedby="username-hint username-status"
           />
         </div>
-        <p id="username-hint" className="text-[12.5px] text-ink-faint">
+        <p id="username-hint" className="text-[13px] text-ink-faint">
           Lowercase letters, numbers and hyphens. {USERNAME_CHARS.min} to {USERNAME_CHARS.max}{' '}
           characters.
         </p>
-        <p id="username-status" role="status" aria-live="polite" className="text-[13px]">
+        <p
+          id="username-status"
+          role="status"
+          aria-live="polite"
+          className="text-[14px] font-semibold"
+        >
           {problem ? (
-            <span className="text-ochre">{problem}</span>
+            <span className="text-vermilion-ink">{problem}</span>
           ) : taken ? (
-            <span className="text-ochre">That name is taken.</span>
+            <span className="text-vermilion-ink">That name is taken.</span>
           ) : wellFormed && availability.data?.available === true ? (
-            <span className="text-moss">@{candidate} is available.</span>
+            <span className="text-leaf-ink">@{candidate} is available.</span>
           ) : null}
         </p>
       </div>
 
       {/* FR-1.3: warn at the point of choosing, and make the warning cost a click. */}
-      <div className="border border-ochre/35 bg-ochre-wash px-4 py-3.5">
-        <p className="text-[13.5px] leading-relaxed text-ink">{USERNAME_PERMANENCE_WARNING}</p>
-        <label className="mt-3 flex items-start gap-2.5 text-[13.5px] text-ink">
+      <div className="rounded-[14px] border border-marigold-edge bg-marigold-tint px-[18px] py-4">
+        <p className="text-[14.5px] leading-relaxed font-semibold text-marigold-ink">
+          {USERNAME_PERMANENCE_WARNING}
+        </p>
+        <label className="mt-3.5 flex cursor-pointer items-start gap-3 text-[15px] text-ink">
           <input
             type="checkbox"
-            className="mt-0.5 size-4 accent-pencil"
+            className="mt-0.5 size-5 shrink-0 accent-cobalt"
             checked={acknowledged}
             onChange={(event) => setAcknowledged(event.target.checked)}
           />
@@ -112,14 +123,25 @@ export function ChooseUsernameForm({ next = '/' }: { next?: string }) {
       </div>
 
       {chooseUsername.isError ? (
-        <p role="alert" className="text-[13.5px] text-crimson">
+        <p
+          role="alert"
+          className="rounded-field bg-vermilion-wash px-3.5 py-2.5 text-[14px] leading-relaxed text-vermilion-ink"
+        >
           {chooseUsername.error.message}
         </p>
       ) : null}
 
-      <Button type="submit" variant="primary" className="w-full" disabled={!canSubmit}>
-        {chooseUsername.isPending ? 'Saving' : 'Take this name permanently'}
-      </Button>
+      <div className="flex justify-end border-t border-rule-soft pt-6">
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          disabled={!canSubmit && !chooseUsername.isPending}
+          busy={chooseUsername.isPending}
+        >
+          Take this name permanently
+        </Button>
+      </div>
     </form>
   )
 }

@@ -1529,6 +1529,8 @@ describe.skipIf(!databaseUrl)('integrity under concurrency (phase 12 audit)', ()
   it('stops naming a story in a reader’s own lists once it is private to them', async () => {
     const call = await as(reader)
     expect((await call.suggestion.listMine()).length).toBeGreaterThan(0)
+    // Phase 16, item C.14 — the inbox's number is the list's length.
+    expect(await call.suggestion.countMine()).toBe((await call.suggestion.listMine()).length)
     expect((await call.notification.list({})).items.some((row) => row.path !== null)).toBe(true)
 
     await db.storyboard.update({
@@ -1541,11 +1543,13 @@ describe.skipIf(!databaseUrl)('integrity under concurrency (phase 12 audit)', ()
     // (2026-10-24 final pass).
     const mine = await call.suggestion.listMine()
     expect(mine.every((row) => row.unreadable && row.state === 'DRAFT')).toBe(true)
+    expect(await call.suggestion.countMine()).toBe(mine.length)
     expect(JSON.stringify(mine)).not.toContain('A new, private title')
     for (const row of mine) {
       await call.suggestion.discardDraft({ suggestionId: row.id })
     }
     expect(await call.suggestion.listMine()).toEqual([])
+    expect(await call.suggestion.countMine()).toBe(0)
     const news = await call.request.withNews()
     expect(JSON.stringify(news)).not.toContain('A new, private title')
     // Their notifications still say what happened, and no longer where.

@@ -1,396 +1,58 @@
 @import '@storyboard/ui/globals.css';
 
 /*
- * Marketing-only additions.
+ * The marketing site in Inkwell (decision 0054): the application's tokens,
+ * faces and components, so the front page and the product read as one place.
+ * Two additions, both for this page alone.
  *
- * Two things live here rather than in `packages/ui`, and deliberately:
- *
- * 1. **Paper.** The application's ground is a cool near-white — laser stock,
- *    the surface a manuscript is printed on to be worked on. The marketing
- *    page is the cover rather than the contents, so it gets the other paper:
- *    a warm laid sheet with tooth, the kind a book is made of. The ink stays
- *    the product's blue-black, because ink on cream is what print looks like
- *    and ink on cream is the whole idea.
- *
- *    **Light only.** There is no dark mode here. It was tried and removed: a
- *    dark theme is a different material, not a different colour, and the one
- *    thing this page is trying to say is *paper*. `color-scheme: light` is set
- *    explicitly so a dark operating system does not repaint the form controls
- *    and scrollbars underneath it.
- *
- * 2. **Scroll-linked motion**, which no other surface in the product uses.
- *
- * Nothing here is imported by `apps/app`, which keeps its own cool stock.
+ * - Light only, said to the browser, so a dark operating system does not
+ *   repaint the form controls and scrollbars under a light page.
+ * - The section links in the top bar glide to their section, unless the
+ *   person asked for less motion; and a section a link lands on clears the
+ *   page's edge.
  */
 
 :root {
-  /*
-   * The sheet. Warm, but only just — the cream is carried by the texture
-   * rather than by the colour, which is the difference between paper and
-   * parchment. A shade darker than the panels that sit on it, so a card reads
-   * as a fresher page laid on an older one.
-   */
-  --color-paper: #faf7f0;
-  --color-paper-sunk: #f2ede1;
-  --color-surface: #fefcf8;
-
-  /* Rules are the colour of a pencil line on cream, not grey on white. */
-  --color-rule: #e4ddd0;
-  --color-rule-soft: #efe9de;
-
-  /*
-   * The working colours, warmed just enough to belong on this ground. Ochre
-   * still reads as a stuck point and moss as accepted; the washes are the ones
-   * that had to move, because a cool wash on warm paper looks like a printing
-   * error.
-   */
-  --color-ochre-wash: #faf1e5;
-  --color-moss-wash: #edf1e8;
-  --color-pencil-wash: #eaeef5;
-  --color-pencil-fg: #fefcf8;
-  --color-ochre-edge: rgb(168 87 27 / 0.45);
-  --color-moss-edge: rgb(46 107 79 / 0.5);
-
   color-scheme: light;
 }
 
-/*
- * The texture, in four layers and no images.
- *
- * 1. **Fibre**, from an inline `feTurbulence` tile. This is the one that does
- *    the work: it gives the surface tooth, so the page stops reading as a flat
- *    fill. Kept very faint — at full strength it is television static, and the
- *    difference between paper and noise is entirely in the amount.
- * 2. **The same fibre again**, fixed to the viewport and at a different scale.
- *    Two grains that never line up is what stops a 160px tile reading as a
- *    tile on a wide screen; one alone repeats visibly.
- * 3. **Laid lines**, the faint ribbing left by the mould in laid paper. Three
- *    pixels apart and almost invisible, which is right: they are meant to be
- *    felt rather than seen.
- * 4. **A warm bloom** at the top, so the sheet is not uniformly lit.
- *
- * All of it on `body` rather than a pseudo-element. A fixed `::before` overlay
- * was the obvious way to do layer 2 and it is wrong: at any z-index that keeps
- * it above the background it also sits above the text, and multiplying grain
- * over type dirties every word on the page.
- */
-body {
-  background-color: var(--color-paper);
-  color: var(--color-ink);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)' opacity='0.42'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)' opacity='0.28'/%3E%3C/svg%3E"),
-    repeating-linear-gradient(90deg, rgb(92 74 46 / 0.022) 0 1px, transparent 1px 3px),
-    radial-gradient(120% 80% at 50% 0%, rgb(255 253 246 / 0.85), transparent 60%);
-  background-size:
-    160px 160px,
-    260px 260px,
-    3px 3px,
-    100% 100%;
-  background-repeat: repeat, repeat, repeat, no-repeat;
-  /* The scrolling grain is the tooth of the sheet; the fixed one is the light
-     falling across it. Swap them and the page reads as dirt on the screen. */
-  background-attachment: scroll, fixed, scroll, fixed;
-}
-
-/*
- * Motion, all of it scroll-linked and none of it on the main thread.
- *
- * Two rules hold throughout.
- *
- * **Nothing ever sits at zero.** A reveal starts at 0.2 and a decoration never
- * disappears, so the page is legible at rest — in a link preview, a screenshot,
- * or a browser that stops the animation halfway. This page is not held to the
- * application's contrast standard, which is what lets the fade be a real fade;
- * `apps/app` shares none of these classes and keeps its axe suite.
- *
- * **Parallax moves decoration, not words.** Body copy that slides while being
- * read is harder to read and can make people motion-sick. Text blocks move once
- * on arrival and then hold still; only the marks, the ruled paper and the
- * margin keep moving with the scroll.
- *
- * And all of it stops dead under `prefers-reduced-motion`. That guard is not a
- * checklist item — for some people this kind of movement causes actual nausea,
- * and Windows turns the preference on whenever "Animation effects" is off,
- * which is also the most common reason somebody reports seeing no effects at
- * all. `motion.tsx` says the same thing in the fallback.
- */
 @media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .rise {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 6% cover 24%;
-    }
-
-    /* The halves of a specimen arrive a beat apart, left then right, which is
-       the order they are read in. */
-    .rise-left {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 4% cover 20%;
-    }
-    .rise-right {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 12% cover 30%;
-    }
-
-    .drift {
-      animation: drift linear both;
-      animation-timeline: view();
-      animation-range: cover;
-      will-change: transform;
-    }
-    .drift-tiny {
-      animation: drift-tiny linear both;
-      animation-timeline: view();
-      animation-range: cover;
-    }
-
-    /*
-     * The far layer. Parallax is only parallax when things move at different
-     * rates, so the decoration furthest from the text moves most — and it is
-     * the only layer allowed to, because it is the only one nobody is reading.
-     */
-    .drift-far {
-      animation: drift-far linear both;
-      animation-timeline: view();
-      animation-range: cover;
-      will-change: transform;
-    }
-
-    /* Sideways, for the marks that sit in a margin rather than behind text. */
-    .sway {
-      animation: sway linear both;
-      animation-timeline: view();
-      animation-range: cover;
-    }
-
-    /*
-     * A page corner turning. The only motion here that changes a shape rather
-     * than moving one, so it is used exactly once.
-     */
-    .tilt {
-      animation: tilt linear both;
-      animation-timeline: view();
-      animation-range: cover;
-      transform-origin: 100% 0%;
-    }
-
-    /*
-     * A proof mark writing itself as it comes into view.
-     *
-     * The dash length is larger than any path in `marks.tsx`, so one value
-     * covers all of them and no path needs a `pathLength`. Circles are left
-     * alone deliberately: the stet dots should already be there, because in the
-     * notation the dots are the instruction and the line is what they act on.
-     */
-    .draw path {
-      stroke-dasharray: 240;
-      animation: draw linear both;
-      animation-timeline: view();
-      animation-range: entry 8% cover 38%;
-    }
-  }
-
-  /*
-   * The same reveal, for browsers with no scroll-driven animations — Firefox
-   * and older Safari, where everything above simply never runs.
-   *
-   * Gated on `js-motion`, which `motion.tsx` puts on the root element once it
-   * has decided to take over. Without JavaScript the class never appears, the
-   * resting state never applies, and the page renders complete rather than
-   * permanently faded — which is the failure mode of every "animate on scroll"
-   * library that forgets this.
-   */
-  .js-motion :is(.rise, .rise-left, .rise-right) {
-    opacity: 0.2;
-    transform: translateY(34px) scale(0.985);
-  }
-  .js-motion :is(.rise, .rise-left, .rise-right).is-in {
-    animation: rise 760ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .js-motion .rise-right.is-in {
-    animation-delay: 110ms;
-  }
-
-  @supports (animation-timeline: scroll()) {
-    .progress {
-      animation: fill linear both;
-      animation-timeline: scroll(root block);
-    }
-    .ruling {
-      animation: drift-slow linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 48rem;
-      will-change: transform;
-    }
-  }
-}
-
-/*
- * The reveal. Rises, fades up and settles.
- *
- * It fades again, and the history is worth keeping: it started at 0.35, which
- * took body text to roughly 1.6:1 against paper — so an axe pass flagged nine
- * elements at once. It was then made translate-only, which was correct by the
- * contrast standard and so subtle that the effect could not be seen at all.
- *
- * This is the third answer and the deliberate one: the marketing page is not
- * held to the application's contrast standard, so the fade is back and larger,
- * and the movement with it. `apps/app` is unaffected — none of these classes
- * exist there, and its axe suite still runs on every commit.
- *
- * It starts at 0.2 rather than 0 so the page is never blank in a link preview,
- * a screenshot or a browser that stops the animation halfway.
- */
-@keyframes rise {
-  from {
-    opacity: 0.2;
-    transform: translateY(34px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes drift {
-  from {
-    transform: translateY(-24px);
-  }
-  to {
-    transform: translateY(24px);
-  }
-}
-@keyframes drift-slow {
-  from {
-    transform: translateY(-40px);
-  }
-  to {
-    transform: translateY(40px);
-  }
-}
-@keyframes drift-tiny {
-  from {
-    transform: translateY(-11px);
-  }
-  to {
-    transform: translateY(11px);
-  }
-}
-@keyframes drift-far {
-  from {
-    transform: translateY(-62px) rotate(-4deg);
-  }
-  to {
-    transform: translateY(62px) rotate(4deg);
-  }
-}
-@keyframes sway {
-  from {
-    transform: translateX(-22px) rotate(-5deg);
-  }
-  to {
-    transform: translateX(22px) rotate(5deg);
-  }
-}
-@keyframes tilt {
-  from {
-    transform: rotate(-12deg) translateY(-10px);
-  }
-  to {
-    transform: rotate(8deg) translateY(10px);
-  }
-}
-@keyframes draw {
-  from {
-    stroke-dashoffset: 240;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes fill {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 2rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
   html {
-    scroll-behavior: auto;
+    scroll-behavior: smooth;
   }
+}
+
+[id] {
+  scroll-margin-top: 1.5rem;
+}
+
+/* The same baseline the application keeps: less motion means none. */
+@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  .progress {
-    display: none;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
-/* The ruled lines behind the hero: a page set up to be written on. */
-.ruling {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 2.35rem,
-    var(--color-rule-soft) 2.35rem,
-    var(--color-rule-soft) calc(2.35rem + 1px)
-  );
-  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5), transparent 78%);
-  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5), transparent 78%);
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
 }
 
-/*
- * The example switcher, with no JavaScript.
- *
- * A radio group and `:has()`. The radio gives keyboard arrows, a real group
- * role and a focus ring for free; `:has()` does the showing. The whole widget
- * works before hydration, with scripting off, and costs the page nothing to
- * download — which matters more on the one screen a stranger decides on than
- * anywhere else in the product.
- */
-.example-panel {
-  display: none;
-}
-
-.examples:has(#example-austen:checked) .example-panel[data-example='austen'],
-.examples:has(#example-conrad:checked) .example-panel[data-example='conrad'],
-.examples:has(#example-chopin:checked) .example-panel[data-example='chopin'] {
-  display: grid;
-}
-
-/* The checked tab, and a focus ring that follows the hidden input. */
-.example-tab:has(input:checked) {
-  border-color: var(--color-pencil);
-  background-color: var(--color-pencil-wash);
-  color: var(--color-ink);
-}
-
-.example-tab:has(input:focus-visible) {
-  outline: 2px solid var(--color-pencil);
-  outline-offset: 3px;
-}
-
-/*
- * Without `:has()` every panel would be hidden and the hero would lose its
- * point, so the first one is shown unconditionally and the rest stay hidden —
- * one example is a worse page than three, and far better than none.
- */
-@supports not selector(:has(*)) {
-  .example-panel[data-example='austen'] {
-    display: grid;
-  }
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+  padding: 0.625rem 1rem;
+  background: var(--color-card);
+  border: 1px solid var(--color-cobalt);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-cobalt);
+  font-size: 14px;
+  font-weight: 600;
 }

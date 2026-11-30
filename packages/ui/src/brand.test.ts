@@ -17,14 +17,15 @@ function token(name: string): string | undefined {
 
 describe('the brand palette', () => {
   it.each([
-    ['paper', PALETTE.paper],
-    ['paper-sunk', PALETTE.paperSunk],
     ['ink', PALETTE.ink],
     ['ink-soft', PALETTE.inkSoft],
     ['ink-faint', PALETTE.inkFaint],
+    ['desk', PALETTE.desk],
+    ['paper', PALETTE.paper],
     ['rule', PALETTE.rule],
-    ['pencil', PALETTE.pencil],
-    ['ochre', PALETTE.ochre],
+    ['cobalt', PALETTE.cobalt],
+    ['marigold', PALETTE.marigold],
+    ['frame-soft', PALETTE.frameSoft],
   ])('--color-%s is the value the icons and previews are drawn in', (name, value) => {
     expect(token(name)).toBe(value)
   })

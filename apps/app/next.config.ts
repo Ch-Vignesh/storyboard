@@ -50,6 +50,9 @@ const nextConfig: NextConfig = {
       // name starts with an at sign is a parallel route slot in the App Router,
       // so the page lives at /u/{username} and this maps the public URL onto it.
       { source: '/@:username', destination: '/u/:username' },
+      // Phase 16, item C.15 — and a profile's other tabs, /@{username}/contributions
+      // and /@{username}/credits, which answered 404 at that address before.
+      { source: '/@:username/:rest+', destination: '/u/:username/:rest+' },
     ])
   },
 }

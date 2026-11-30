@@ -1,11 +1,6 @@
-import { SiteHeader } from '@/components/site-header'
+import { SiteFrame } from '@/components/shell/site-frame'
 
-/** Phase 14, item 4.1 — profiles and credits pages carry the site header. */
+/** Profiles and credits pages: the viewer's frame (phase 16, item B.4). */
 export default function ProfilesLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <>
-      <SiteHeader />
-      {children}
-    </>
-  )
+  return <SiteFrame>{children}</SiteFrame>
 }

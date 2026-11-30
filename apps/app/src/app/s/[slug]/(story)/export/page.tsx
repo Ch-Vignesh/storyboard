@@ -46,14 +46,8 @@ export default async function ExportPage({ params, searchParams }: Params) {
   const formats = formatsFor(isScreenplay)
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 py-12">
-      <nav className="mb-6 text-[12.5px] text-ink-faint">
-        <Link href={`/s/${slug}`} className="hover:text-ink hover:underline">
-          {storyboard.title}
-        </Link>
-      </nav>
-
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">
+    <main id="main" tabIndex={-1} className="max-w-4xl py-8 lg:py-10">
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
         Take it out
       </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
@@ -63,7 +57,9 @@ export default async function ExportPage({ params, searchParams }: Params) {
       </p>
 
       <section className="mt-9">
-        <h2 className="text-[12px] font-medium tracking-wide text-ink-faint uppercase">Download</h2>
+        <h2 className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase">
+          Download
+        </h2>
         <ExportChoices
           // A fresh choice of chapter for each version.
           key={version.id}
@@ -98,7 +94,7 @@ export default async function ExportPage({ params, searchParams }: Params) {
           this page says where, since it is often the next thing asked. */}
       <p className="mt-10 border-t border-rule pt-6 text-[13.5px] leading-relaxed text-ink-soft">
         {storyboard.state === 'FINISHED' ? 'It is marked finished. ' : 'Is it finished? '}
-        <Link href={`/s/${slug}/settings`} className="text-pencil hover:underline">
+        <Link href={`/s/${slug}/settings`} className="text-cobalt hover:underline">
           Its settings
         </Link>{' '}
         are where a story is marked finished, and opened again.

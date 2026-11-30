@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '@storyboard/db'
 import { expect, test } from '@playwright/test'
 
-import { signUpAndOnboard } from './helpers'
+import { openReaderMore, signUpAndOnboard } from './helpers'
 
 /**
  * Phase 14, items 7.1 to 7.4 — the reader the prototype drew (FR-11.5,
@@ -151,23 +151,23 @@ test.describe('the margin (items 7.1 to 7.4)', () => {
     await expect(card).toContainText('stubborn')
 
     const passage = page.locator('section[id^="section-"]').nth(1)
-    await expect(passage).not.toHaveClass(/bg-ochre-wash/u)
+    await expect(passage).not.toHaveAttribute('data-lit', 'true')
     await card.hover()
-    await expect(passage).toHaveClass(/bg-ochre-wash/u)
+    await expect(passage).toHaveAttribute('data-lit', 'true')
     await page.mouse.move(5, 5)
-    await expect(passage).not.toHaveClass(/bg-ochre-wash/u)
+    await expect(passage).not.toHaveAttribute('data-lit', 'true')
 
     // A click takes the reader to the passage, focuses it and marks it for a
     // moment; the mark then clears by itself.
     await card.click()
     await page.mouse.move(5, 5)
     await expect(passage).toBeFocused()
-    await expect(passage).toHaveClass(/bg-ochre-wash/u)
-    await expect(passage).not.toHaveClass(/bg-ochre-wash/u, { timeout: 5_000 })
+    await expect(passage).toHaveAttribute('data-lit', 'true')
+    await expect(passage).not.toHaveAttribute('data-lit', 'true', { timeout: 5_000 })
 
     // Keyboard focus lights it too.
     await card.focus()
-    await expect(passage).toHaveClass(/bg-ochre-wash/u)
+    await expect(passage).toHaveAttribute('data-lit', 'true')
   })
 
   test('other chapters with open requests are marked and listed (7.2)', async ({ page }) => {
@@ -202,9 +202,10 @@ test.describe('the margin (items 7.1 to 7.4)', () => {
   })
 
   test('a reader who is not an author can report the story from it (7.8)', async ({ page }) => {
-    // A guest is asked to sign in first.
+    // A guest is asked to sign in first. The way there is behind More (phase 16).
     await page.goto(`/s/${SLUG}`)
-    await page.getByRole('link', { name: 'Report this story' }).click()
+    await openReaderMore(page)
+    await page.getByRole('link', { name: 'Report this story', exact: true }).click()
     await expect(page).toHaveURL(/#report$/u)
     await expect(page.getByRole('link', { name: 'Sign in to report this story' })).toBeVisible()
 
@@ -233,6 +234,21 @@ test.describe('the margin (items 7.1 to 7.4)', () => {
     await expect(page.getByRole('link', { name: 'Landfall →' })).toBeHidden()
     await expect(page.getByText(OPENING)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'The Salt Line' })).toBeVisible()
+  })
+
+  /**
+   * Phase 16, item C.6 — the Reader board's header says how many passages
+   * are waiting, in marigold, and leads to the first in reading order.
+   */
+  test('the header counts the passages waiting and leads to the first', async ({ page }) => {
+    await page.goto(`/s/${SLUG}`)
+    const waiting = page
+      .locator('header')
+      .first()
+      .getByRole('link', { name: '2 passages need help' })
+    await expect(waiting).toHaveAttribute('href', `/s/${SLUG}/help/${PUBLIC_ID}a`)
+    await waiting.click()
+    await expect(page.getByRole('heading', { name: "Ellery's answer falls flat" })).toBeVisible()
   })
 
   test('the request page leads to its passage (7.2)', async ({ page }) => {

@@ -17,7 +17,7 @@ export function KeepAccountButton() {
   return (
     <span className="flex items-center gap-3">
       {keep.isError ? (
-        <span role="alert" className="text-[13px] text-crimson">
+        <span role="alert" className="text-[13px] text-vermilion-ink">
           {keep.error.message}
         </span>
       ) : null}

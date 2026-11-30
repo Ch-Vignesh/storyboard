@@ -11,9 +11,10 @@ import {
 import { recordActivity } from '@/server/activity'
 import { timeZoneFromHeaders } from '@/lib/time-zone'
 import { afterCommit } from '@/server/after-commit'
+import { mainDraftPlaces } from '@/server/places'
 import { recordEvent } from '@/server/audit'
 import { notifyAuthors } from '@/server/notify-authors'
-import { canReadSuggestionSentAt, quotaFor } from '@/lib/authz'
+import { type Actor, canReadSuggestionSentAt, quotaFor } from '@/lib/authz'
 import { ERASED_PERSON, ERASED_RECORD, redactSuggestionText } from '@/server/hidden'
 import { emptyDoc, flavourForStoryType, parseDoc } from '@/lib/doc/schema'
 import { derive } from '@/lib/doc/text'
@@ -615,7 +616,9 @@ export const suggestionRouter = createTRPCRouter({
               maxWords: true,
               storyboardId: true,
               sectionId: true,
-              section: { select: { id: true, currentRevisionId: true, title: true } },
+              section: {
+                select: { id: true, currentRevisionId: true, title: true, lineageId: true },
+              },
               storyboard: { select: { slug: true, title: true, type: true } },
             },
           },
@@ -670,6 +673,29 @@ export const suggestionRouter = createTRPCRouter({
           ? revision.id
           : null
 
+      // Phase 16 (the Review board) — the passage's address and chapter,
+      // counted as the reader counts, for "Chapter N" on the page and "See it
+      // in the story" once it is in it; none once it has left the main draft.
+      const place =
+        (
+          await mainDraftPlaces(ctx.db, suggestion.request.storyboardId, [
+            suggestion.request.section.lineageId,
+          ])
+        ).get(suggestion.request.section.lineageId) ?? null
+      // What accepting it did for its writer, so the page says only what is
+      // so: credited; credited and since erased by them, naming nobody
+      // (decision 0013); or nothing, an author's own help (decision 0041).
+      const credit: 'credited' | 'erased' | 'none' =
+        suggestion.state !== 'ACCEPTED'
+          ? 'none'
+          : credits.length > 0
+            ? 'erased'
+            : (await ctx.db.credit.count({
+                  where: { suggestionId: suggestion.id, erasedAt: null },
+                })) > 0
+              ? 'credited'
+              : 'none'
+
       // Hidden after a report (item 2.7): its text reads as removed to
       // everyone but its writer and a moderator.
       return {
@@ -677,6 +703,8 @@ export const suggestionRouter = createTRPCRouter({
         permissions,
         isStale,
         proofRevisionId,
+        place,
+        credit,
       }
     }),
 
@@ -1080,15 +1108,9 @@ export const suggestionRouter = createTRPCRouter({
    * into what is not sent yet, what needs updating and what was sent.
    */
   listMine: protectedProcedure.query(async ({ ctx }) => {
-    const visible = visibleStoryboardsWhere(actorFrom(ctx.session, ctx.account))
+    const mine = mineWhere(actorFrom(ctx.session, ctx.account), ctx.session.user.id)
     const readable = await ctx.db.suggestion.findMany({
-      where: {
-        contributorId: ctx.session.user.id,
-        // Only stories they can still see. A story made private, renamed or
-        // deleted since went on showing its title and address here (phase 12
-        // audit).
-        request: { storyboard: visible },
-      },
+      where: mine.readable,
       orderBy: [{ submittedAt: { sort: 'desc', nulls: 'first' } }, { updatedAt: 'desc' }],
       select: {
         id: true,
@@ -1111,15 +1133,8 @@ export const suggestionRouter = createTRPCRouter({
         },
       },
     })
-    // Drafts on a story they can no longer read: listed with nothing of the
-    // story, so their words can still be thrown away. They were left out, and
-    // stayed for good where nobody could reach them (2026-10-24 final pass).
     const stranded = await ctx.db.suggestion.findMany({
-      where: {
-        contributorId: ctx.session.user.id,
-        state: 'DRAFT',
-        request: { storyboard: { NOT: visible } },
-      },
+      where: mine.stranded,
       orderBy: { updatedAt: 'desc' },
       select: {
         id: true,
@@ -1143,7 +1158,44 @@ export const suggestionRouter = createTRPCRouter({
       ...stranded.map((row) => ({ ...row, request: nothingOfTheStory, unreadable: true })),
     ]
   }),
+
+  /**
+   * Phase 16, item C.14 — how many `listMine` lists, for the inbox's tab:
+   * two counts, not every row, on the pages that show only the number.
+   */
+  countMine: protectedProcedure.query(async ({ ctx }) => {
+    const mine = mineWhere(actorFrom(ctx.session, ctx.account), ctx.session.user.id)
+    const [readable, stranded] = await Promise.all([
+      ctx.db.suggestion.count({ where: mine.readable }),
+      ctx.db.suggestion.count({ where: mine.stranded }),
+    ])
+    return readable + stranded
+  }),
 })
+
+/**
+ * Whose suggestions `listMine` lists and `countMine` counts, in one place so
+ * the inbox's number and its list agree:
+ *
+ * - `readable`: theirs on stories they can still see. A story made private,
+ *   renamed or deleted since went on showing its title and address here
+ *   (phase 12 audit);
+ * - `stranded`: their drafts on a story they can no longer read, listed with
+ *   nothing of the story so their words can still be thrown away. They were
+ *   left out, and stayed for good where nobody could reach them (2026-10-24
+ *   final pass).
+ */
+function mineWhere(actor: Actor, userId: string) {
+  const visible = visibleStoryboardsWhere(actor)
+  return {
+    readable: { contributorId: userId, request: { storyboard: visible } },
+    stranded: {
+      contributorId: userId,
+      state: 'DRAFT',
+      request: { storyboard: { NOT: visible } },
+    },
+  } satisfies Record<string, Prisma.SuggestionWhereInput>
+}
 
 /** FR-6.6's sentence, for every way two decisions on one section can collide. */
 const changedAMomentAgo = () =>

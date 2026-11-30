@@ -13,6 +13,8 @@ import { AUDIT_LOG } from '@/lib/schemas/constants'
 import { formatInZone } from '@/lib/time-zone'
 import { useTRPC } from '@/trpc/client'
 
+import { QuietCard } from '../quiet-card'
+
 type Filter = { story?: string; person?: string }
 
 /** The parts of an event's detail worth reading, in words; ids are for the logs. */
@@ -71,7 +73,7 @@ export function EventsPanel({ timeZone }: { timeZone: string }) {
     <section aria-labelledby="events-heading" className="mt-8">
       <h2
         id="events-heading"
-        className="text-[12px] font-medium tracking-wide text-ink-faint uppercase"
+        className="text-[12px] font-bold tracking-[0.12em] text-ink-faint uppercase"
       >
         Find events
       </h2>
@@ -128,7 +130,7 @@ export function EventsPanel({ timeZone }: { timeZone: string }) {
       {list.isPending ? (
         <p className="mt-4 text-[13.5px] text-ink-faint">Reading…</p>
       ) : list.error ? (
-        <p role="alert" className="mt-4 text-[13px] text-crimson">
+        <p role="alert" className="mt-4 text-[13px] text-vermilion-ink">
           {list.error.message}
         </p>
       ) : first?.unknown === 'story' ? (
@@ -136,13 +138,13 @@ export function EventsPanel({ timeZone }: { timeZone: string }) {
       ) : first?.unknown === 'person' ? (
         <p className="mt-4 text-[14px] text-ink-soft">Nobody has that username or address.</p>
       ) : events.length === 0 ? (
-        <p className="mt-4 text-[14px] text-ink-soft">
+        <QuietCard title="No events kept" className="mt-4">
           {filter.person
             ? 'Nothing has been kept that they did, or that was done about them.'
             : filter.story
               ? 'Nothing has been kept about this story.'
               : 'Nothing has been kept yet.'}
-        </p>
+        </QuietCard>
       ) : (
         <>
           {first?.story || first?.person ? (
@@ -155,7 +157,7 @@ export function EventsPanel({ timeZone }: { timeZone: string }) {
                 .join(', ')}
             </p>
           ) : null}
-          <ul className="mt-3 divide-y divide-rule border-y border-rule">
+          <ul className="mt-3 divide-y divide-rule-soft rounded-card border border-rule bg-card shadow-card [&>li]:px-4 sm:[&>li]:px-5">
             {events.map((entry) => {
               const named =
                 entry.targetType === 'NAME'
@@ -182,7 +184,7 @@ export function EventsPanel({ timeZone }: { timeZone: string }) {
                         {entry.story.slug ? (
                           <Link
                             href={`/s/${entry.story.slug}`}
-                            className="text-pencil hover:underline"
+                            className="text-cobalt hover:underline"
                           >
                             {entry.story.title}
                           </Link>

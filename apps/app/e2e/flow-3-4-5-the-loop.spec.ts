@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-import { passage, signIn, signUpAndOnboard, writeInEditor, storyPath } from './helpers'
+import {
+  passage,
+  sendFromComposer,
+  signIn,
+  signUpAndOnboard,
+  storyPath,
+  writeInEditor,
+} from './helpers'
 
 /**
  * Critical flows 3, 4 and 5 (architecture section 8), which together are the
@@ -121,9 +128,7 @@ test('flow 3 — a guest reads, signs in, and sends a suggestion', async ({ brow
   await expect(helperPage.getByLabel(/a note to the author/i)).toHaveValue(
     'Made the omission the event.',
   )
-  const send = helperPage.getByRole('button', { name: /send this to the author/i })
-  await expect(send).toBeEnabled()
-  await send.click()
+  await sendFromComposer(helperPage)
 
   await expect(helperPage).toHaveURL(new RegExp(`${requestUrl.replace(/\//g, '\\/')}$`))
   await expect(helperPage.getByText(/waiting on the author/i)).toBeVisible()
@@ -134,7 +139,12 @@ test('flow 3 — a guest reads, signs in, and sends a suggestion', async ({ brow
   // Item 4.1 put the link in the header too; the dashboard's own is the one
   // this flow has always followed.
   await helperPage.locator('#main').getByRole('link', { name: 'Your suggestions' }).click()
-  await expect(helperPage.getByRole('heading', { name: 'Your suggestions' })).toBeVisible()
+  // Phase 16, item C.14 — the inbox, on its suggestions tab.
+  await expect(
+    helperPage
+      .getByRole('navigation', { name: 'Inbox' })
+      .getByRole('link', { name: /^Your suggestions/u }),
+  ).toHaveAttribute('aria-current', 'page')
   await expect(helperPage.getByText(/waiting on the author/i)).toBeVisible()
 
   // Item 6.10 — your own profile says where it is changed.
@@ -201,9 +211,21 @@ test('flow 4 — the author compares, accepts, and the credit appears', async ({
   await expect(page.getByText(/made the omission the event/i)).toBeVisible()
 
   // FR-8.1 — accepting writes a revision authored by the contributor.
+  const decisionUrl = page.url()
   await page.getByRole('button', { name: /accept into the main draft/i }).click()
   await expect(page).toHaveURL(new RegExp(`${requestUrl.replace(/\//g, '\\/')}$`))
   await expect(page.getByText('accepted', { exact: false }).first()).toBeVisible()
+
+  // Phase 16 (the Review board) — visited again, the decision is the accepted
+  // card: who is credited and where, and the way to the passage itself, not
+  // to the story's first chapter.
+  await page.goto(decisionUrl)
+  const accepted = page.getByRole('complementary', { name: 'Accepted' })
+  await expect(accepted).toContainText('is credited for chapter 1, section 1')
+  await expect(accepted.getByRole('link', { name: 'See it in the story' })).toHaveAttribute(
+    'href',
+    /\/c\/1\/1$/u,
+  )
 
   // FR-9.2 — the credit is on the storyboard's contributors page.
   await page.goto(`${storyboardUrl}/contributors`)
@@ -249,8 +271,14 @@ test('flow 4 — the author compares, accepts, and the credit appears', async ({
     page.getByRole('heading', { name: `Days ${helper.username} wrote something for someone` }),
   ).toBeVisible()
   await expect(page.getByText('Helped on 1 day in the last year.', { exact: true })).toBeVisible()
-  // Item 6.10 — the credit leads to the passage, not the story's front page.
-  await expect(page.getByRole('link', { name: 'The logbook' })).toHaveAttribute(
+  // Item 6.10 — the credit leads to the passage, not the story's front page;
+  // on the profile's Contributions tab since phase 16, item C.15.
+  await page
+    .getByRole('navigation', { name: 'Profile' })
+    .getByRole('link', { name: 'Contributions' })
+    .click()
+  await expect(page).toHaveURL(new RegExp(`/@${helper.username}/contributions$`, 'u'))
+  await expect(page.getByRole('main').getByRole('link', { name: 'The logbook' })).toHaveAttribute(
     'href',
     /\/c\/1\/1$/,
   )
@@ -285,7 +313,7 @@ test('flow 5 — a second suggestion goes stale, is rebased, and is accepted too
   await secondPage.keyboard.press('Control+a')
   await secondPage.keyboard.press('Delete')
   await writeInEditor(secondPage, passage('The entry for that morning is the only one in pencil.'))
-  await secondPage.getByRole('button', { name: /send this to the author/i }).click()
+  await sendFromComposer(secondPage)
   await expect(secondPage.getByText(/waiting on the author/i)).toBeVisible()
 
   // The author edits the section directly, which moves the head underneath it.
@@ -316,9 +344,7 @@ test('flow 5 — a second suggestion goes stale, is rebased, and is accepted too
   if (await update.isVisible().catch(() => false)) {
     await update.click()
     await expect(secondPage).toHaveURL(/\/write$/)
-    const resend = secondPage.getByRole('button', { name: /send this to the author/i })
-    await expect(resend).toBeEnabled()
-    await resend.click()
+    await sendFromComposer(secondPage)
     await expect(secondPage.getByText(/waiting on the author/i)).toBeVisible()
   }
 

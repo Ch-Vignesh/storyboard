@@ -31,7 +31,7 @@ test('a writer hands out a proof of authorship that a guest can check', async ({
 
   // From the history, the writer's own version leads to its record.
   await page.goto(`/s/${slug}/c/1/1/history`)
-  const current = page.getByRole('listitem').first()
+  const current = page.getByRole('main').getByRole('listitem').first()
   const fingerprint =
     (await current.getByTitle(/the whole fingerprint/i).getAttribute('title'))?.split(': ')[1] ?? ''
   expect(fingerprint).toMatch(/^[0-9a-f]{64}$/u)
@@ -41,7 +41,9 @@ test('a writer hands out a proof of authorship that a guest can check', async ({
 
   await expect(page.getByRole('heading', { name: 'Proof of authorship' })).toBeVisible()
   await expect(page.getByText(fingerprint)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'A proof of the harbour' })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'A proof of the harbour' }),
+  ).toBeVisible()
   await expect(page.getByText(/versions can.t be changed once written/i)).toBeVisible()
   await expect(page.getByText(/cannot show that they were original to that person/i)).toBeVisible()
 

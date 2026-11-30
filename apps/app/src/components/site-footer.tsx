@@ -1,42 +1,33 @@
-'use client'
-
 import Link from '@/components/link'
-import { usePathname } from 'next/navigation'
+
+import { FOOTER_LINKS, SOURCE_URL } from './shell/footer-links'
 
 /**
- * Phase 14, item 2.6 — the footer, on every page but the editor, whose chrome
- * is the page's own. The links are the ones a stranger or a lawyer looks for:
- * the rules, the two legal pages, a person to write to, and the source, since
- * writers being asked to trust the place with unpublished work may read it.
+ * Phase 14, item 2.6, drawn as Inkwell's landing page draws it (phase 16,
+ * item B.2): the name and the links on the ink frame. On every page a guest
+ * sees, and under the reader; the member frame has its own quieter one
+ * (`shell/app-footer.tsx`), and the editor has none, its chrome being the
+ * page's own.
  */
 export function SiteFooter() {
-  const pathname = usePathname()
-  // The section editor's own page only, which is all writing. Any path that
-  // ended in /edit lost it, a request's edit page among them (2026-10-26).
-  if (/\/c\/\d+\/\d+\/edit$/u.test(pathname)) return null
-
   return (
-    <footer className="mt-16 border-t border-rule print:hidden">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-6 gap-y-2 px-6 py-8 text-[13px] text-ink-faint">
-        <span className="font-manuscript text-[15px] font-medium text-ink">Draftboard</span>
-        <Link href="/rules" className="hover:text-ink hover:underline">
-          Rules
-        </Link>
-        <Link href="/privacy" className="hover:text-ink hover:underline">
-          Privacy
-        </Link>
-        <Link href="/terms" className="hover:text-ink hover:underline">
-          Terms
-        </Link>
-        <Link href="/contact" className="hover:text-ink hover:underline">
-          Contact
-        </Link>
-        <a
-          href="https://github.com/Ch-Vignesh/storyboard"
-          className="hover:text-ink hover:underline"
-        >
-          Source code
-        </a>
+    <footer data-surface="ink" className="bg-ink text-frame-faint print:hidden">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-5 px-5 py-10 text-[14px] sm:px-8">
+        <span className="font-display text-[18px] font-semibold text-white">Draftboard</span>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
+          {FOOTER_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-frame-ink no-underline hover:text-white"
+            >
+              {link.label}
+            </Link>
+          ))}
+          <a href={SOURCE_URL} className="text-frame-ink no-underline hover:text-white">
+            Source code
+          </a>
+        </nav>
       </div>
     </footer>
   )

@@ -45,7 +45,7 @@ export function PasswordInput({
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="none"
-          className={cn('pr-16', className)}
+          className={cn('pr-20', className)}
           onKeyDown={(event) => {
             watchCapsLock(event)
             onKeyDown?.(event)
@@ -59,13 +59,16 @@ export function PasswordInput({
           type="button"
           aria-controls={props.id}
           onClick={() => setVisible((shown) => !shown)}
-          className="absolute inset-y-0 right-0 rounded-control px-3 text-[12.5px] text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+          className="absolute top-1/2 right-2 h-8 -translate-y-1/2 rounded-lg bg-mist px-2.5 text-[13px] font-semibold text-ink-soft hover:bg-rule hover:text-ink"
         >
           {visible ? 'Hide' : 'Show'}
           <span className="sr-only"> {reveals}</span>
         </button>
       </div>
-      <p aria-live="polite" className="text-[12px] text-ochre">
+      <p
+        aria-live="polite"
+        className="mt-1 text-[12.5px] font-semibold text-marigold-ink empty:mt-0"
+      >
         {capsLock ? 'Caps Lock is on' : ''}
       </p>
     </div>

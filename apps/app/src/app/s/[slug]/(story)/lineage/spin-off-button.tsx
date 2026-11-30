@@ -31,7 +31,7 @@ export function SpinOffButton({ storyboardId, title }: { storyboardId: string; t
 
   if (!open) {
     return (
-      <Button variant="default" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         Start my own version
       </Button>
     )
@@ -65,7 +65,7 @@ export function SpinOffButton({ storyboardId, title }: { storyboardId: string; t
       </p>
 
       {create.error ? (
-        <p role="alert" className="text-[12.5px] text-crimson">
+        <p role="alert" className="text-[12.5px] text-vermilion-ink">
           {create.error.message}
         </p>
       ) : null}

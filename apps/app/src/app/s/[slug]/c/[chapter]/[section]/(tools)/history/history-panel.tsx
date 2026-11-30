@@ -1,6 +1,10 @@
 'use client'
 
 import { Button } from '@storyboard/ui/components/button'
+import { cardClass } from '@storyboard/ui/components/card'
+import { Chip } from '@storyboard/ui/components/chip'
+import { Notice } from '@storyboard/ui/components/notice'
+import { cn } from '@storyboard/ui/cn'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -113,14 +117,14 @@ export function HistoryPanel({
     <div className="mt-8">
       {pages[0]?.truncatedByVisibility ? (
         // Decision 0007 — an incomplete chain is explained, not hidden.
-        <p className="mb-6 border-l-2 border-rule py-1 pl-4 text-[12.5px] leading-relaxed text-ink-faint">
+        <Notice tone="neutral" className="mb-6">
           This story was private for part of its life. Versions written then are visible to its
           authors only.
-        </p>
+        </Notice>
       ) : null}
 
       {pair ? (
-        <div className="mb-8 border border-rule px-4 py-4">
+        <div className={cn(cardClass, 'mb-8 px-4 py-4 sm:px-5')}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <p className="text-[13px] text-ink-soft">Comparing the two versions you picked.</p>
             <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
@@ -138,24 +142,24 @@ export function HistoryPanel({
         <p className="mb-6 text-[13px] text-ink-faint">Pick one more version to compare.</p>
       ) : null}
 
-      <ol className="divide-y divide-rule border-y border-rule">
+      <ol className="grid gap-3">
         {revisions.map((revision) => {
           const isHead = revision.id === head
           // Item 8.12 — not a restore: its words are whoever wrote the version it copied.
           const mine =
             viewerId !== null && revision.author?.id === viewerId && revision.source !== 'RESTORED'
           return (
-            <li key={revision.id} className="py-4">
+            <li key={revision.id} className={cn(cardClass, 'px-4 py-4 sm:px-5')}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0">
-                  <p className="text-[14px] text-ink">
+                  <p className="text-[14.5px] font-semibold text-ink">
                     <time dateTime={revision.createdAt.toISOString()}>
                       {formatInZone(revision.createdAt, 'dateTime', timeZone)}
                     </time>
                     {isHead ? (
-                      <span className="ml-2 border border-moss/40 bg-moss-wash px-1.5 py-0.5 text-[11px] text-moss">
+                      <Chip tone="leaf" size="sm" className="ml-2 align-middle">
                         current
-                      </span>
+                      </Chip>
                     ) : null}
                   </p>
                   <p className="mt-1 text-[12.5px] text-ink-faint">
@@ -188,7 +192,7 @@ export function HistoryPanel({
                     {mine ? (
                       <>
                         {' · '}
-                        <a href={`/proof/${revision.id}`} className="text-pencil hover:underline">
+                        <a href={`/proof/${revision.id}`} className="text-cobalt hover:underline">
                           Proof that you wrote this
                         </a>
                       </>
@@ -196,7 +200,9 @@ export function HistoryPanel({
                   </p>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {/* Free to shrink, so on a phone its buttons wrap under one another
+                    instead of pushing the page sideways (phase 16, item D.5). */}
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <label className="flex items-center gap-1.5 text-[12.5px] text-ink-soft">
                     <input
                       type="checkbox"
@@ -315,7 +321,7 @@ export function HistoryPanel({
               onClick={() => setReason(reason === option.value ? null : option.value)}
               className={
                 reason === option.value
-                  ? 'rounded-control border border-pencil bg-pencil-wash px-3 py-1.5 text-[13px] text-pencil'
+                  ? 'rounded-control border border-cobalt bg-cobalt-wash px-3 py-1.5 text-[13px] text-cobalt'
                   : 'rounded-control border border-rule bg-paper px-3 py-1.5 text-[13px] text-ink-soft hover:border-ink-faint'
               }
             >
@@ -326,13 +332,13 @@ export function HistoryPanel({
       </ConfirmDialog>
 
       {restore.isError ? (
-        <p role="alert" className="mt-3 text-[13px] text-crimson">
+        <p role="alert" className="mt-3 text-[13px] text-vermilion-ink">
           {restore.error.message}
         </p>
       ) : null}
 
       <p className="mt-6 text-[13.5px]">
-        <a href={backHref} className="text-pencil hover:underline">
+        <a href={backHref} className="text-cobalt hover:underline">
           Back to the story
         </a>
       </p>

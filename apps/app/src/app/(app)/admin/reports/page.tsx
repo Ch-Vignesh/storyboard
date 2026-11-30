@@ -19,7 +19,9 @@ export default async function ReportsPage() {
 
   return (
     <main id="main" tabIndex={-1}>
-      <h1 className="font-manuscript text-[28px] leading-tight font-medium text-ink">Reports</h1>
+      <h1 className="font-display text-[clamp(1.6rem,3vw,2rem)] leading-tight font-semibold tracking-[-0.015em] text-ink">
+        Reports
+      </h1>
       <p className="mt-3 max-w-measure text-[14.5px] leading-relaxed text-ink-soft">
         In the order they arrived. Upholding one counts towards the ten that suspend an account;
         dismissing one does not count against anybody. Both are reversible.

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dayKeyInZone,
   formatInZone,
+  greetingFor,
   lastWrittenWords,
   TIME_ZONE_HEADER,
   timeZoneFromCookieHeader,
@@ -88,5 +89,29 @@ describe('last written', () => {
     expect(lastWrittenWords(new Date('2026-09-09T23:30:00Z'), 'Asia/Kolkata', now)).toBe(
       'last written on 10 September',
     )
+  })
+})
+
+/** Phase 16, item C.4 — Home's greeting and date, where the person is. */
+describe('the greeting', () => {
+  it('follows the hour in the person’s zone, not the server’s', () => {
+    const instant = new Date('2026-10-31T13:00:00Z')
+    expect(greetingFor(instant, 'Europe/London')).toBe('Good afternoon')
+    expect(greetingFor(instant, 'Asia/Kolkata')).toBe('Good evening')
+    expect(greetingFor(instant, 'America/Los_Angeles')).toBe('Good morning')
+    expect(greetingFor(new Date('2026-10-31T02:30:00Z'), 'Europe/London')).toBe('Good evening')
+  })
+
+  it('writes the day as Home’s line over it does', () => {
+    expect(formatInZone(new Date('2026-10-31T20:00:00Z'), 'weekdayDayMonth', 'Asia/Kolkata')).toBe(
+      'Sunday 1 November',
+    )
+  })
+
+  // Phase 16, item C.15 — "joined September 2026", in the reader's zone.
+  it('writes the month someone joined, where the reader is', () => {
+    const instant = new Date('2026-09-30T20:00:00Z')
+    expect(formatInZone(instant, 'monthYear', 'Asia/Kolkata')).toBe('October 2026')
+    expect(formatInZone(instant, 'monthYear', 'Europe/London')).toBe('September 2026')
   })
 })

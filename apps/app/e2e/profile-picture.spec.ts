@@ -22,7 +22,7 @@ test('a picture is set, shrunk, shown beside the name, and removed again', async
   // fail now and then on a cold server (phase 14 closing runs, 2026-10-24).
   await page.waitForLoadState('networkidle')
   // Nothing yet: initials in the header, no picture anywhere.
-  await expect(page.locator('header img[src*="/avatar?v="]')).toHaveCount(0)
+  await expect(page.locator('nav[aria-label="Draftboard"] img[src*="/avatar?v="]')).toHaveCount(0)
 
   // Not a picture: refused, and said so.
   await page.getByLabel('Change picture').setInputFiles({
@@ -39,9 +39,9 @@ test('a picture is set, shrunk, shown beside the name, and removed again', async
   })
   await expect(page.getByRole('status').filter({ hasText: 'Your picture is set.' })).toBeVisible()
 
-  // The header shows it, and what it shows is the icon: square, the icon
-  // size, WebP, a few kilobytes.
-  const shown = page.locator('header img[src*="/avatar?v="]').first()
+  // The sidebar shows it beside the name (phase 16, item B.1), and what it
+  // shows is the icon: square, the icon size, WebP, a few kilobytes.
+  const shown = page.locator('nav[aria-label="Draftboard"] img[src*="/avatar?v="]').first()
   await expect(shown).toBeVisible()
   const src = await shown.getAttribute('src')
   if (!src) throw new Error('The header picture has no source.')
@@ -62,6 +62,6 @@ test('a picture is set, shrunk, shown beside the name, and removed again', async
   await expect(
     page.getByRole('status').filter({ hasText: 'Your picture has been removed.' }),
   ).toBeVisible()
-  await expect(page.locator('header img[src*="/avatar?v="]')).toHaveCount(0)
+  await expect(page.locator('nav[aria-label="Draftboard"] img[src*="/avatar?v="]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Remove picture' })).toHaveCount(0)
 })

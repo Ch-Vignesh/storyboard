@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { signUpAndOnboard, storyPath } from './helpers'
+import { openReaderMore, signUpAndOnboard, storyPath } from './helpers'
 
 /**
  * Phase 4's exit criteria (docs/04-phase-plan.md):
@@ -38,6 +38,7 @@ test('an author tries a different draft and makes it the main one', async ({ pag
   const path = await writeAStoryboard(page, 'The ship never lands')
 
   await page.goto(path)
+  await openReaderMore(page)
   await page.getByRole('link', { name: 'Versions' }).click()
   await expect(page).toHaveURL(/\/versions$/)
 
@@ -80,6 +81,7 @@ test('an author tries a different draft and makes it the main one', async ({ pag
   await page.goto(`${path}/versions`)
   await alternate.getByRole('link', { name: 'The other ending' }).click()
   await expect(page).toHaveURL(/\?version=/)
+  await openReaderMore(page)
   await page.getByRole('link', { name: 'Contents' }).click()
   await expect(page).toHaveURL(/\/contents\?version=/)
   await expect(page.getByRole('heading', { name: /contents of/i })).toContainText(
@@ -172,6 +174,7 @@ test('a reader spins off a public storyboard and keeps its credits', async ({ br
   // Reached from the reader, as a reader would: the address was typed here
   // until the 2026-10-16 spec review, because nothing linked to it.
   await readerPage.goto(path)
+  await openReaderMore(readerPage)
   await readerPage.getByRole('link', { name: /your own version/i }).click()
   await expect(readerPage).toHaveURL(new RegExp(`${path}/lineage$`))
   await expect(readerPage.getByText(/nobody has spun this story off yet/i)).toBeVisible()

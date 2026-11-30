@@ -59,6 +59,7 @@ export const settingsRouter = createTRPCRouter({
           showPassedWork: true,
           readingTypeScale: true,
           readingLineHeight: true,
+          readingTheme: true,
           deletionRequestedAt: true,
           // Item 3.13 — the picture's version, for the preview in settings.
           avatar: { select: { updatedAt: true } },
@@ -67,6 +68,9 @@ export const settingsRouter = createTRPCRouter({
           // Item 3.16 — the ways in, for "Sign-in methods".
           googleLinkedAt: true,
           googleDisconnectedAt: true,
+          // Phase 16 (the Settings board) — "Changed on" under Password; null
+          // until the first change or reset (decision 0036).
+          passwordChangedAt: true,
         },
       }),
       ctx.db.userGenre.findMany({

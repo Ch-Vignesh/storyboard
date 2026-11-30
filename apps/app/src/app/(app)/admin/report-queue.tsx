@@ -1,7 +1,10 @@
 'use client'
 
+import { cn } from '@storyboard/ui/cn'
 import { Button } from '@storyboard/ui/components/button'
+import { segmentClass, segmentedClass } from '@storyboard/ui/components/tabs'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Icon } from '@/components/icons'
 import Link from '@/components/link'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
@@ -179,7 +182,7 @@ export function ReportQueue() {
   return (
     <>
       <section className="mt-9">
-        <div className="flex items-center gap-1 border-b border-rule">
+        <div className={segmentedClass}>
           {TABS.map((tab) => (
             <button
               key={tab.state}
@@ -190,15 +193,11 @@ export function ReportQueue() {
                 setSaid(null)
               }}
               aria-pressed={state === tab.state}
-              className={
-                state === tab.state
-                  ? '-mb-px border-b-2 border-pencil px-3 py-2 text-[13.5px] text-ink'
-                  : '-mb-px border-b-2 border-transparent px-3 py-2 text-[13.5px] text-ink-faint hover:text-ink'
-              }
+              className={cn(segmentClass(state === tab.state), 'flex-none')}
             >
               {tab.label}
               {counts?.[tab.state] !== undefined ? (
-                <span className="ml-1.5 tabular-nums">{counts[tab.state]}</span>
+                <span className="text-[12px] text-ink-faint tabular-nums">{counts[tab.state]}</span>
               ) : null}
             </button>
           ))}
@@ -220,19 +219,34 @@ export function ReportQueue() {
         {list.isPending ? (
           <p className="mt-6 text-[13.5px] text-ink-faint">Reading the queue…</p>
         ) : list.isError ? (
-          <p role="alert" className="mt-6 text-[13.5px] text-crimson">
+          <p role="alert" className="mt-6 text-[13.5px] text-vermilion-ink">
             The queue did not arrive. Reload the page to try again.
           </p>
         ) : reports.length === 0 ? (
-          <p className="mt-6 text-[14px] text-ink-soft">
-            {state === 'OPEN' ? 'Nothing waiting. ' : 'Nothing here. '}
-            {state === 'OPEN' ? 'That is the state this should usually be in.' : null}
-          </p>
+          // The Admin board's quiet card.
+          <div className="mt-6 rounded-card border border-rule bg-card px-6 py-12 text-center shadow-card">
+            {state === 'OPEN' ? (
+              <span
+                aria-hidden
+                className="inline-flex size-14 items-center justify-center rounded-full bg-leaf-wash text-leaf-ink"
+              >
+                <Icon name="check" className="size-6" />
+              </span>
+            ) : null}
+            <p className="mt-3.5 font-display text-[24px] font-semibold text-ink">
+              {state === 'OPEN' ? 'Nothing waiting' : 'Nothing here'}
+            </p>
+            {state === 'OPEN' ? (
+              <p className="mt-1.5 text-[14px] text-ink-soft">
+                That is the state this should usually be in.
+              </p>
+            ) : null}
+          </div>
         ) : (
           <ul
             aria-label="Reports"
             aria-describedby="queue-keys"
-            className="divide-y divide-rule"
+            className="mt-4 divide-y divide-rule-soft overflow-hidden rounded-card border border-rule bg-card shadow-card"
             onKeyDown={onKeyDown}
           >
             {reports.map((report, index) => (
@@ -247,18 +261,18 @@ export function ReportQueue() {
                 tabIndex={index === current ? 0 : -1}
                 aria-current={index === current ? 'true' : undefined}
                 onFocus={() => setActive(index)}
-                className="-mx-3 border-l-2 border-transparent px-3 py-4 outline-offset-2 aria-[current=true]:border-pencil"
+                className="border-l-[3px] border-transparent px-4 py-4 outline-offset-[-3px] aria-[current=true]:border-l-cobalt aria-[current=true]:bg-cobalt-tint/60 sm:px-5"
               >
                 <div className="flex items-baseline justify-between gap-4">
                   <p className="min-w-0 text-[14.5px] text-ink">
-                    <span className="border border-ochre/40 bg-ochre-wash px-1.5 py-0.5 text-[11.5px] tracking-wide text-ochre uppercase">
+                    <span className="inline-flex h-6 items-center rounded-full bg-marigold-wash px-2.5 text-[11.5px] font-bold text-marigold-ink">
                       {CATEGORY_LABELS[report.category] ?? report.category}
                     </span>{' '}
                     {report.subject.href ? (
                       <Link
                         href={report.subject.href}
                         aria-keyshortcuts="o"
-                        className="text-pencil hover:underline"
+                        className="text-cobalt hover:underline"
                       >
                         {report.subject.label}
                       </Link>
@@ -267,7 +281,7 @@ export function ReportQueue() {
                     )}
                     <span className="text-ink-faint"> · {report.targetType.toLowerCase()}</span>
                     {report.subject.hidden ? (
-                      <span className="ml-1.5 border border-rule px-1.5 py-0.5 text-[11px] tracking-wide text-ink-faint uppercase">
+                      <span className="ml-1.5 inline-flex h-6 items-center rounded-full bg-mist px-2.5 align-middle text-[11.5px] font-bold text-ink-soft">
                         hidden
                       </span>
                     ) : null}
@@ -307,7 +321,7 @@ export function ReportQueue() {
                     <>
                       <Button
                         size="sm"
-                        variant="destructive"
+                        variant="danger"
                         disabled={busy}
                         aria-keyshortcuts="u"
                         onClick={() => uphold(report)}
@@ -317,7 +331,7 @@ export function ReportQueue() {
                       {report.targetType !== 'USER' && !report.subject.hidden ? (
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="danger"
                           disabled={busy}
                           aria-keyshortcuts="h"
                           onClick={() => uphold(report, true)}
@@ -399,21 +413,21 @@ export function ReportQueue() {
         {decide.data?.hidden ? (
           <p
             role="status"
-            className="mt-4 border-l-2 border-rule bg-paper-sunk py-2 pl-4 text-[13.5px] text-ink"
+            className="mt-4 rounded-[14px] border border-rule bg-card px-4 py-3 text-[14px] text-ink shadow-card"
           >
             Hidden. It reads as removed to everyone but its writer and the moderators, and
             &ldquo;Show it again&rdquo; undoes it. Nothing is deleted.
           </p>
         ) : null}
         {(setHidden.error ?? decide.error) ? (
-          <p role="alert" className="mt-2 text-[13px] text-crimson">
+          <p role="alert" className="mt-2 text-[13px] text-vermilion-ink">
             {(setHidden.error ?? decide.error)?.message}
           </p>
         ) : null}
         {decide.data?.suspended ? (
           <p
             role="status"
-            className="mt-4 border-l-2 border-crimson bg-paper-sunk py-2 pl-4 text-[13.5px] text-ink"
+            className="mt-4 rounded-[14px] border border-vermilion-edge bg-vermilion-wash/50 px-4 py-3 text-[14px] text-ink"
           >
             That was the tenth upheld report against this account, so it is suspended pending
             review. Their writing stays where it is.
@@ -427,7 +441,7 @@ export function ReportQueue() {
 /** A key, as the legend names it. */
 function Key({ children }: { children: string }) {
   return (
-    <kbd className="rounded-control border border-rule bg-paper-sunk px-1 font-mono text-[11.5px] text-ink">
+    <kbd className="rounded-control border border-rule bg-mist px-1 font-mono text-[11.5px] text-ink">
       {children}
     </kbd>
   )
