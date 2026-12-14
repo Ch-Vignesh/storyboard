@@ -39,6 +39,7 @@ export function DecisionPanel({
   storyHref,
   place,
   credit,
+  inMainDraft,
   requestOpen,
   passReason,
 }: {
@@ -58,6 +59,8 @@ export function DecisionPanel({
   place: { chapterNumber: number; sectionNumber: number } | null
   /** What accepting it did for its writer (`suggestion.get`). */
   credit: 'credited' | 'erased' | 'none'
+  /** Accepted, and its words still in the main draft (FR-8.5; `suggestion.get`). */
+  inMainDraft: boolean
   /** Whether the request still takes suggestions, for what a pass leaves. */
   requestOpen: boolean
   /** The reason the author picked when passing, in words; none if none. */
@@ -103,6 +106,9 @@ export function DecisionPanel({
   return (
     <div className={cn('mt-6 grid gap-6', aside && 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
       <div className="min-w-0">
+        {/* The comparison's column heads are h3s: under the page's h1 they
+            skipped a level (2026-12-05 audit, axe `heading-order`). */}
+        <h2 className="sr-only">The comparison</h2>
         <ComparisonView
           result={comparison}
           leftLabel="The current text"
@@ -199,21 +205,33 @@ export function DecisionPanel({
               <Icon name="check" className="size-6" />
             </span>
             <h2 className="mt-3.5 font-display text-[24px] leading-tight font-semibold text-leaf-ink">
-              In the main draft
+              {inMainDraft ? 'In the main draft' : 'Accepted'}
             </h2>
             <p className="mt-2 text-[14.5px] leading-relaxed text-leaf-ink">
-              {credit === 'credited'
-                ? `${contributorName} is credited${
-                    place
-                      ? ` for chapter ${String(place.chapterNumber)}, section ${String(place.sectionNumber)}`
-                      : ''
-                  }, in the story, on their profile and in every export. They have been told.`
-                : credit === 'erased'
-                  ? 'This was accepted into the main draft. Its writer has since taken their name off it; the words stay in the story.'
-                  : `This was accepted into the main draft. ${contributorName} is one of the story’s authors, so it earns no credit: the story is theirs already.`}
+              {/* FR-8.5 — taken out since, by a restore or with its section:
+                  said as it is, the credit kept (2026-12-05 audit). */}
+              {!inMainDraft
+                ? `This was accepted into the main draft and has since been taken out of it: the section was put back to an earlier text, or is no longer in the story.${
+                    credit === 'credited'
+                      ? ` ${contributorName} keeps the credit for it.`
+                      : credit === 'erased'
+                        ? ' Its writer has since taken their name off it.'
+                        : ''
+                  }`
+                : credit === 'credited'
+                  ? `${contributorName} is credited${
+                      place
+                        ? ` for chapter ${String(place.chapterNumber)}, section ${String(place.sectionNumber)}`
+                        : ''
+                    }, in the story, on their profile and in every export. They have been told.`
+                  : credit === 'erased'
+                    ? 'This was accepted into the main draft. Its writer has since taken their name off it; the words stay in the story.'
+                    : `This was accepted into the main draft. ${contributorName} is one of the story’s authors, so it earns no credit: the story is theirs already.`}
             </p>
             <Button asChild variant="secondary" className="mt-4 w-full">
-              <Link href={storyHref}>See it in the story</Link>
+              <Link href={storyHref}>
+                {inMainDraft ? 'See it in the story' : 'Read the story as it is'}
+              </Link>
             </Button>
             <Button asChild variant="ghost" className="mt-1.5 w-full">
               <Link href={backHref}>Back to the request</Link>

@@ -136,7 +136,7 @@ export const browseRouter = createTRPCRouter({
             title: true,
             type: true,
             isSeed: true,
-            owner: { select: { username: true, displayName: true } },
+            owner: { select: { username: true, displayName: true, status: true } },
             genres: { select: { genre: { select: { id: true, name: true } } } },
             ...AUTHORS_SELECT,
           },
@@ -231,7 +231,7 @@ export const browseRouter = createTRPCRouter({
           // Item 7b.3 (decision 0044) — its current edition, if it has one.
           publications: { orderBy: { number: 'desc' }, take: 1, select: { number: true } },
           createdAt: true,
-          owner: { select: { username: true, displayName: true } },
+          owner: { select: { username: true, displayName: true, status: true } },
           genres: { select: { genre: { select: { id: true, name: true } } } },
           requests: {
             where: { state: { in: ['OPEN', 'ANSWERED'] } },

@@ -29,6 +29,7 @@ describe.skipIf(!databaseUrl)('the public record of a version (item 8.12)', () =
   let writer: Who = { id: '', username: '' }
   const ids = { authored: '', accepted: '', restored: '', beforePublic: '', secret: '' }
   let suggestionPublicId = ''
+  let suggestionId = ''
 
   async function person(label: string, displayName: string): Promise<Who> {
     const username = `pf-${label}-${run}`
@@ -174,6 +175,7 @@ describe.skipIf(!databaseUrl)('the public record of a version (item 8.12)', () =
       select: { id: true, publicId: true },
     })
     suggestionPublicId = suggestion.publicId
+    suggestionId = suggestion.id
     ids.accepted = await revision(open.sectionId, {
       authorId: writer.id,
       acceptedById: owner.id,
@@ -282,6 +284,25 @@ describe.skipIf(!databaseUrl)('the public record of a version (item 8.12)', () =
       const seen = await (await as(who)).suggestion.get({ publicId: suggestionPublicId })
       expect(seen.proofRevisionId, who?.username ?? 'a guest').toBeNull()
       expect(seen.suggestion).not.toHaveProperty('revision')
+    }
+  })
+
+  // The 2026-12-05 audit — the Review board said "In the main draft" whatever
+  // had happened since. A restore to a text from before the accepted words
+  // marks their credit not live (FR-8.5, `section.ts`); the page says so, and
+  // the credit stays. And the writer's picture comes with their name.
+  it('says whether accepted words are still in the main draft, the credit kept either way', async () => {
+    const live = await (await as(reader)).suggestion.get({ publicId: suggestionPublicId })
+    expect(live).toMatchObject({ credit: 'credited', inMainDraft: true })
+    expect(live.place).not.toBeNull()
+    expect(live.suggestion.contributor).toHaveProperty('avatar', null)
+
+    await db.credit.updateMany({ where: { suggestionId }, data: { isLive: false } })
+    try {
+      const gone = await (await as(reader)).suggestion.get({ publicId: suggestionPublicId })
+      expect(gone).toMatchObject({ credit: 'credited', inMainDraft: false })
+    } finally {
+      await db.credit.updateMany({ where: { suggestionId }, data: { isLive: true } })
     }
   })
 

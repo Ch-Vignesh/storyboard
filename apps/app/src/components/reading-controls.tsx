@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@storyboard/ui/cn'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState } from 'react'
 
 import { HeaderPopover } from '@/components/header-popover'
@@ -96,6 +96,7 @@ export function ReadingControls({ initial, signedIn }: { initial: Reading; signe
     ...trpc.user.readingPreferences.queryOptions(),
     enabled: signedIn,
   })
+  const queryClient = useQueryClient()
   const save = useMutation(trpc.user.setReadingPreferences.mutationOptions())
   const account = saved.data ?? null
   const reading = chosen ?? account ?? initial
@@ -132,7 +133,13 @@ export function ReadingControls({ initial, signedIn }: { initial: Reading; signe
     // Applied at once; a reading control that waits for a round trip feels
     // broken. A save that fails leaves this device set, which is still right.
     applyReading(value)
-    if (signedIn) save.mutate(next)
+    if (signedIn) {
+      // The account's copy here as well, at once. Left as it was, the next
+      // chapter (a fresh shell, nothing chosen yet) read the old value, put
+      // the old page back and wrote it into the cookie (2026-12-05 audit).
+      queryClient.setQueryData(trpc.user.readingPreferences.queryKey(), value)
+      save.mutate(next)
+    }
   }
 
   return (

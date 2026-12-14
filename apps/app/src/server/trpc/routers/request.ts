@@ -80,7 +80,16 @@ const REQUEST_SELECT = {
   closedAt: true,
   storyboardId: true,
   sectionId: true,
-  openedBy: { select: { id: true, username: true, displayName: true } },
+  // With their picture's version, which the request's page draws (it was
+  // always initials: 2026-12-05 audit).
+  openedBy: {
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      avatar: { select: { updatedAt: true } },
+    },
+  },
   section: {
     select: {
       id: true,
@@ -493,7 +502,7 @@ export const requestRouter = createTRPCRouter({
               title: true,
               type: true,
               isSeed: true,
-              owner: { select: { username: true, displayName: true } },
+              owner: { select: { username: true, displayName: true, status: true } },
               genres: { select: { genre: { select: { id: true, name: true } } } },
               ...AUTHORS_SELECT,
             },

@@ -84,4 +84,39 @@ test.describe('on a phone', { tag: '@mobile' }, () => {
     expect(second.y).toBeGreaterThan(first.y)
     await noSidewaysScroll(page, 'the comparison')
   })
+
+  /**
+   * The 2026-12-05 audit — on a phone the only word on whether the writing
+   * had saved sat in the header, which scrolls away: a writer at the end of a
+   * long section could not see it at all. It rides in the toolbar there now,
+   * which stays at the top.
+   */
+  test('the editor says whether it has saved, wherever the writer is in the section', async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page)
+    await page.goto('/new')
+    await page.getByLabel('Title').fill('A long section on a phone')
+    await page.getByRole('button', { name: 'Literary fiction', exact: true }).click()
+    await page.getByRole('button', { name: /create and start writing/i }).click()
+    await expect(page).toHaveURL(/\/c\/1\/1\/edit$/u)
+
+    const editor = page.getByRole('textbox', { name: /section text/i })
+    await editor.click()
+    // Taller than the screen, so writing at its end leaves the header behind.
+    for (let line = 1; line <= 30; line += 1) {
+      await page.keyboard.type(`Line ${String(line)} of the long section.`)
+      await page.keyboard.press('Enter')
+    }
+    const drafted = page.waitForResponse((response) => response.url().includes('section.saveDraft'))
+    await page.keyboard.type('The last line, written at the bottom.')
+    await drafted
+
+    // In the toolbar, which stays at the top, and only there: one word on it,
+    // for the eye and for a screen reader alike.
+    const saved = page.getByText('Draft saved', { exact: true })
+    await expect(saved).toHaveCount(1)
+    await expect(page.getByRole('toolbar', { name: 'Formatting' })).toContainText('Draft saved')
+    await expect(saved).toBeInViewport()
+  })
 })

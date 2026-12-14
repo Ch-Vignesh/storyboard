@@ -17,11 +17,14 @@ export async function ExampleNotice({ slug }: { slug: string }) {
   if (!example) return null
   return (
     // Phase 16, item B.3 — the warning Notice's colours, as a band across the page.
-    <div className="border-b border-marigold-edge bg-marigold-tint">
+    // A labelled region, as the deletion banner is: it sits above the page's
+    // main landmark, and outside every landmark a screen reader's list of
+    // them skipped it (2026-12-05 audit, axe `region`).
+    <section aria-label="Example story" className="border-b border-marigold-edge bg-marigold-tint">
       <p className="mx-auto max-w-6xl px-6 py-1.5 text-[12.5px] text-ink-soft">
         <ExampleLabel className="mr-2" />
         An example story from the public domain, here to show how helping works.
       </p>
-    </div>
+    </section>
   )
 }

@@ -38,6 +38,9 @@ test('an author tries a different draft and makes it the main one', async ({ pag
   const path = await writeAStoryboard(page, 'The ship never lands')
 
   await page.goto(path)
+  // An author's section with nothing asked of it offers to ask, on the main
+  // draft: requests are only ever opened there (FR-5.1).
+  await expect(page.getByRole('link', { name: 'Ask for help here' })).toHaveCount(1)
   await openReaderMore(page)
   await page.getByRole('link', { name: 'Versions' }).click()
   await expect(page).toHaveURL(/\/versions$/)
@@ -66,6 +69,10 @@ test('an author tries a different draft and makes it the main one', async ({ pag
   await alternate.getByRole('link', { name: 'The other ending' }).click()
   await expect(page).toHaveURL(/\?version=/)
   await expect(page.getByText(/you are reading the other ending/i)).toBeVisible()
+  // And not on an alternate, where it led to a form that refused once filled
+  // in (2026-12-05 audit).
+  await expect(page.getByRole('link', { name: 'Edit' }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ask for help here' })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Edit' }).first().click()
   const editor = page.getByRole('textbox', { name: /section text/i })
@@ -122,6 +129,10 @@ test('an author tries a different draft and makes it the main one', async ({ pag
   await expect(
     versions.filter({ hasText: 'The other ending' }).getByText('Main draft', { exact: true }),
   ).toBeVisible()
+  // The story's band counts the new main draft at once: two chapters, the
+  // second only in it. It kept the old one's count until a reload (2026-12-05
+  // audit).
+  await expect(page.locator('[data-surface="cover"]').getByText(/^2 chapters$/u)).toBeVisible()
   // Nothing was discarded: the draft it replaced is still listed, still readable.
   await expect(versions).toHaveCount(2)
   // The draft it replaced is still there, and is now the one addressed by

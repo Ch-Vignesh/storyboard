@@ -4,6 +4,7 @@ import { cn } from '@storyboard/ui/cn'
 
 import { ExampleLabel } from '@/components/example-label'
 import Link from '@/components/link'
+import { nameOf } from '@/lib/people'
 import { StoryCover } from '@/components/story-cover'
 import { REQUEST_CARD_ASK_CHARS } from '@/lib/schemas/constants'
 import { REQUEST_KINDS, closesByItselfOn } from '@/lib/schemas/help'
@@ -28,7 +29,11 @@ type Request = {
     title: string
     type: StoryTypeValue
     isSeed: boolean
-    owner: { username: string | null; displayName: string | null }
+    owner: {
+      username: string | null
+      displayName: string | null
+      status?: 'ACTIVE' | 'SUSPENDED' | 'DELETED' | null
+    }
     genres: Array<{ genre: { id: string; name: string } }>
   }
   _count: { suggestions: number; ideas: number }
@@ -118,7 +123,7 @@ export function RequestCard({
             {request.storyboard.title}
           </span>
           <span className="block truncate text-[12.5px] text-ink-faint">
-            {request.storyboard.owner.displayName ?? request.storyboard.owner.username}
+            {nameOf(request.storyboard.owner)}
           </span>
         </span>
       </span>

@@ -7,6 +7,7 @@ import { Input } from '@storyboard/ui/components/input'
 import { Label } from '@storyboard/ui/components/label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from '@/components/link'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { nameOf } from '@/lib/people'
@@ -76,11 +77,16 @@ export function VersionsPanel({
       },
     }),
   )
+  const router = useRouter()
   const promote = useMutation(
     trpc.version.promoteToMain.mutationOptions({
       onSuccess: async () => {
         setConfirmPromote(null)
         await refresh()
+        // The story's header counts the main draft's words and chapters,
+        // drawn on the server by the tools' layout: it kept the old main
+        // draft's until a reload (2026-12-05 audit).
+        router.refresh()
       },
     }),
   )

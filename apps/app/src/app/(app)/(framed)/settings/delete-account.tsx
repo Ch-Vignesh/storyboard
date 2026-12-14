@@ -5,6 +5,7 @@ import { Button } from '@storyboard/ui/components/button'
 import { DownloadData } from '@/components/download-data'
 import { Input } from '@storyboard/ui/components/input'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@/lib/schemas/constants'
@@ -45,8 +46,13 @@ export function DeleteAccount({
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
 
+  const router = useRouter()
   const refetch = async () => {
     await queryClient.invalidateQueries({ queryKey: trpc.settings.get.queryKey() })
+    // The banner at the top of every page says a deletion is under way, drawn
+    // on the server by the frame: it stayed away after asking, and stayed up
+    // after stopping, until a reload (2026-12-05 audit).
+    router.refresh()
   }
 
   const request = useMutation(

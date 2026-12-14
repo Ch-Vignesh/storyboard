@@ -1,10 +1,11 @@
 'use client'
 
 import { BrandMark } from '@storyboard/ui/components/wordmark'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 
 import { Icon } from '@/components/icons'
 import Link from '@/components/link'
+import { useOpenOnThisPage } from '@/components/use-open-on-this-page'
 
 import { AdminNav } from './admin-nav'
 
@@ -22,7 +23,8 @@ export function AdminPhoneBar({
   screens: ReadonlyArray<{ href: string; label: string }>
   waiting: number | null
 }) {
-  const [open, setOpen] = useState(false)
+  // Closed by a new address too, however it was reached (2026-12-05 audit).
+  const [open, setOpen] = useOpenOnThisPage()
   const button = useRef<HTMLButtonElement>(null)
   const panelId = useId()
 
@@ -35,7 +37,7 @@ export function AdminPhoneBar({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, setOpen])
 
   return (
     <header

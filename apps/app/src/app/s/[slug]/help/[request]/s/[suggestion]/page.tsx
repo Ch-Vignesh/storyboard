@@ -45,7 +45,7 @@ export default async function SuggestionPage({ params }: Params) {
     throw error
   }
 
-  const { suggestion, permissions, proofRevisionId, place, credit } = data
+  const { suggestion, permissions, proofRevisionId, place, credit, inMainDraft } = data
   // At its own request's and story's address only, as the request page.
   const own = suggestion.request
   if (own.storyboard.slug !== slug || own.publicId !== requestPublicId) {
@@ -175,6 +175,7 @@ export default async function SuggestionPage({ params }: Params) {
             storyHref={place?.path ?? `/s/${slug}`}
             place={place}
             credit={credit}
+            inMainDraft={inMainDraft}
             requestOpen={requestOpen}
             passReason={passReason}
           />

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { openRequest, sendSuggestion, signUpAndOnboard } from './helpers'
+import { openRequest, passage, sendSuggestion, signUpAndOnboard, writeInEditor } from './helpers'
 
 /**
  * Phase 14, items 6.5 and 6.6 — a draft knows when the text it was started
@@ -94,4 +94,47 @@ test('a sent suggestion can be changed until the author opens it', async ({ page
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('dialog').getByText(/change it instead/i)).toHaveCount(0)
   await page.getByRole('dialog').getByRole('button', { name: 'Keep it as it is' }).click()
+})
+
+/**
+ * The 2026-12-05 audit — Send asks first, and the question stays until the
+ * suggestion has gone. A send that failed closed it as though it had worked,
+ * and said why somewhere else on the page.
+ */
+test('a send that fails says so in the question, and the next try sends it', async ({
+  page,
+  browser,
+}) => {
+  test.slow()
+  const authorContext = await browser.newContext()
+  const authorPage = await authorContext.newPage()
+  await signUpAndOnboard(authorPage)
+  const { requestPath } = await openRequest(authorPage, 'A send that fails once')
+  await authorContext.close()
+
+  await signUpAndOnboard(page)
+  await page.goto(requestPath)
+  await page.getByRole('button', { name: /write a suggestion/i }).click()
+  await expect(page).toHaveURL(/\/write$/u)
+  await page.getByRole('textbox', { name: /your suggestion/i }).click()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Delete')
+  await writeInEditor(page, passage('She did not write the ship down that morning.'))
+
+  // The connection drops as it goes.
+  const sending = (url: URL) => url.pathname.includes('suggestion.submit')
+  await page.route(sending, (route) => route.abort())
+  await page.getByRole('button', { name: /send this to the author/i }).click()
+  const dialog = page.getByRole('dialog')
+  const sendIt = dialog.getByRole('button', { name: 'Send it', exact: true })
+  await sendIt.click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(sendIt).toBeEnabled()
+
+  // Back again: sent.
+  await page.unroute(sending)
+  await sendIt.click()
+  await dialog.getByRole('link', { name: 'Back to the request' }).click()
+  await expect(page).toHaveURL(new RegExp(`${requestPath.replaceAll('/', '\\/')}$`, 'u'))
+  await expect(page.getByText(/waiting on the author/i)).toBeVisible()
 })

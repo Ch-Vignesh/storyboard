@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 
 import { Wordmark } from '@storyboard/ui/components/wordmark'
 import { Icon } from '@/components/icons'
 import Link from '@/components/link'
+import { useOpenOnThisPage } from '@/components/use-open-on-this-page'
 import { BADGE_MAX } from '@/lib/schemas/constants'
 
 import type { MemberFrame } from './frame-data'
@@ -18,7 +19,7 @@ import { MemberNav } from './member-nav'
  * focus back, and following a link inside closes it.
  */
 export function PhoneBar({ frame }: { frame: MemberFrame }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useOpenOnThisPage()
   const button = useRef<HTMLButtonElement>(null)
   const panelId = useId()
 
@@ -31,7 +32,7 @@ export function PhoneBar({ frame }: { frame: MemberFrame }) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, setOpen])
 
   return (
     <header

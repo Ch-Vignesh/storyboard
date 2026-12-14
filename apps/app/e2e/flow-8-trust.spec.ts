@@ -275,10 +275,19 @@ test('ten upheld reports suspend an account, and its work stays', async ({ brows
 
   const row = adminPage.getByRole('listitem').filter({ hasText: title })
   await expect(row).toHaveCount(1)
+  // The reports waiting, counted beside Reports: this one among them.
+  const reportsLink = screens.getByRole('link', { name: /^Reports/u })
+  const waitingCount = async () =>
+    Number((await reportsLink.textContent())?.match(/(\d+)\s*waiting/u)?.[1] ?? 0)
+  const waitingBefore = await waitingCount()
+  expect(waitingBefore).toBeGreaterThan(0)
   await row.getByRole('button', { name: /^uphold$/i }).click()
 
   // FR-13.5 — that was the tenth.
   await expect(adminPage.getByText(/tenth upheld report/i)).toBeVisible({ timeout: 15_000 })
+  // And it is no longer waiting. The count kept its number, however many
+  // were decided, until the page was loaded again (2026-12-05 audit).
+  await expect.poll(waitingCount).toBe(waitingBefore - 1)
 
   const after = await prisma.user.findUniqueOrThrow({
     where: { id: targetUser.id },

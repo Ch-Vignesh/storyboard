@@ -83,13 +83,20 @@ export function OpenRequestForm({
   // the words it has.
   const at = sections.findIndex((section) => section.id === sectionId)
   const earlier = at > 0 ? sections.slice(0, at) : []
-  const [contextFrom, setContextFrom] = useState<'sections' | 'written'>(
-    edit || earlier.length === 0 ? 'written' : 'sections',
-  )
   const [picked, setPicked] = useState<string[]>(
     edit ? [] : earlier.slice(-1).map((section) => section.id),
   )
   const [written, setWritten] = useState(edit?.initial.preContext ?? '')
+  // The author's own choice between the two, once they make one. Until then
+  // it follows the section: taken from earlier sections where there are some
+  // and nothing has been written here yet. It was decided once, on arrival,
+  // and most ways in arrive on the first section, with nothing before it, so
+  // the form stayed on "Write it myself" (2026-12-05 audit).
+  const [contextChoice, setContextChoice] = useState<'sections' | 'written' | null>(
+    edit ? 'written' : null,
+  )
+  const contextFrom =
+    contextChoice ?? (earlier.length > 0 && written.trim() === '' ? 'sections' : 'written')
   const [taken, setTaken] = useState('')
   // Typed into since the sections' words last came: a late answer must not
   // write over what the author has typed.
@@ -239,6 +246,16 @@ export function OpenRequestForm({
           onChange={(event) => {
             const next = event.target.value
             setSectionId(next)
+            // Words the author typed over what was taken are theirs now: kept,
+            // as written by them, never replaced by the new section's
+            // (2026-12-05 audit). With words already written, nothing moves.
+            if (fromSections && typedOver) {
+              if (written.trim() === '') {
+                setWritten(taken)
+                setContextChoice('written')
+              }
+              return
+            }
             // The story so far follows: the section before the new one, ticked.
             const index = sections.findIndex((section) => section.id === next)
             const before = index > 0 ? sections[index - 1] : undefined
@@ -300,7 +317,7 @@ export function OpenRequestForm({
                 type="button"
                 aria-pressed={fromSections}
                 className={segmentClass(fromSections)}
-                onClick={() => setContextFrom('sections')}
+                onClick={() => setContextChoice('sections')}
               >
                 Take it from earlier sections
               </button>
@@ -308,7 +325,7 @@ export function OpenRequestForm({
                 type="button"
                 aria-pressed={!fromSections}
                 className={segmentClass(!fromSections)}
-                onClick={() => setContextFrom('written')}
+                onClick={() => setContextChoice('written')}
               >
                 Write it myself
               </button>

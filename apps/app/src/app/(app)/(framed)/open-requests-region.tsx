@@ -8,6 +8,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 
 import { ExampleLabel } from '@/components/example-label'
 import Link from '@/components/link'
+import { nameOf } from '@/lib/people'
 import { paramsFromFilters } from '@/lib/schemas/browse'
 import { DASHBOARD_OPEN_REQUESTS } from '@/lib/schemas/constants'
 import { closesByItselfOn, REQUEST_KINDS } from '@/lib/schemas/help'
@@ -100,8 +101,7 @@ export function OpenRequestsRegion({ timeZone }: { timeZone: string }) {
                     {request.ask}
                   </span>
                   <span className="mt-3 block text-[13px] text-ink-faint">
-                    {request.storyboard.title} ·{' '}
-                    {request.storyboard.owner.displayName ?? request.storyboard.owner.username}
+                    {request.storyboard.title} · {nameOf(request.storyboard.owner)}
                     {' · '}
                     {request.kind === 'UNBLOCK'
                       ? `${String(request._count.ideas)} ${request._count.ideas === 1 ? 'idea' : 'ideas'} so far`

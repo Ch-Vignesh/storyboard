@@ -162,10 +162,16 @@ function Count({ count, label }: { count: number; label: string }) {
   )
 }
 
-/** A link followed, or a form submitted, inside the phone's menu closes it. */
+/**
+ * A link followed inside the phone's menu closes it. Not a form's submit
+ * button: the menu draws its list only while open, so closing it on the press
+ * took Sign out's form out of the page before the browser could submit it,
+ * and Sign out did nothing on a phone (2026-12-05 audit). Signing out leaves
+ * the page anyway, and the menu closes whenever the address changes.
+ */
 function closeOnFollow(onNavigate?: () => void) {
   return (event: React.MouseEvent) => {
     if (!onNavigate) return
-    if ((event.target as HTMLElement).closest('a, button[type="submit"]')) onNavigate()
+    if ((event.target as HTMLElement).closest('a')) onNavigate()
   }
 }

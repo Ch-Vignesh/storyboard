@@ -599,7 +599,16 @@ export const suggestionRouter = createTRPCRouter({
           editedAt: true,
           // Item 8.5 — when the draft was last saved, against a copy kept on the device.
           updatedAt: true,
-          contributor: { select: { id: true, username: true, displayName: true } },
+          // With their picture's version: the Review board draws it, and
+          // without this it was always initials (2026-12-05 audit).
+          contributor: {
+            select: {
+              id: true,
+              username: true,
+              displayName: true,
+              avatar: { select: { updatedAt: true } },
+            },
+          },
           decidedBy: { select: { id: true, username: true, displayName: true } },
           // Item 8.12 — the version accepting it wrote, for its writer's proof.
           revision: { select: { id: true, authorId: true } },
@@ -685,16 +694,29 @@ export const suggestionRouter = createTRPCRouter({
       // What accepting it did for its writer, so the page says only what is
       // so: credited; credited and since erased by them, naming nobody
       // (decision 0013); or nothing, an author's own help (decision 0041).
+      const creditRow =
+        suggestion.state === 'ACCEPTED'
+          ? await ctx.db.credit.findFirst({
+              where: { suggestionId: suggestion.id },
+              select: { erasedAt: true, isLive: true },
+            })
+          : null
       const credit: 'credited' | 'erased' | 'none' =
         suggestion.state !== 'ACCEPTED'
           ? 'none'
           : credits.length > 0
             ? 'erased'
-            : (await ctx.db.credit.count({
-                  where: { suggestionId: suggestion.id, erasedAt: null },
-                })) > 0
+            : creditRow?.erasedAt === null
               ? 'credited'
               : 'none'
+      // FR-8.5 — whether the accepted words are still in the main draft: a
+      // section restored to a text from before them takes them out, and its
+      // credit says so (`isLive`); a section gone from the main draft takes
+      // them with it. The page said "In the main draft" whatever had happened
+      // since (2026-12-05 audit). An author's own help has no credit to ask,
+      // and is taken as accepted.
+      const inMainDraft =
+        suggestion.state === 'ACCEPTED' && place !== null && (creditRow?.isLive ?? true)
 
       // Hidden after a report (item 2.7): its text reads as removed to
       // everyone but its writer and a moderator.
@@ -705,6 +727,7 @@ export const suggestionRouter = createTRPCRouter({
         proofRevisionId,
         place,
         credit,
+        inMainDraft,
       }
     }),
 

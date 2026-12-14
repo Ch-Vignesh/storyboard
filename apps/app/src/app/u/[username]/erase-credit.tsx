@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@storyboard/ui/components/button'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -23,13 +23,20 @@ export function EraseCredit({
   storyboardTitle: string
 }) {
   const trpc = useTRPC()
+  const queryClient = useQueryClient()
   const router = useRouter()
   const [open, setOpen] = useState(false)
 
   const erase = useMutation(
     trpc.profile.eraseContribution.mutationOptions({
-      onSuccess: () => {
+      onSuccess: async () => {
         setOpen(false)
+        // The list of contributions is its own query, begun from the
+        // server's first page: a refresh alone left the erased one listed
+        // with its name until the page was loaded again (2026-12-05 audit).
+        await queryClient.invalidateQueries({
+          queryKey: trpc.profile.credits.infiniteQueryKey(),
+        })
         router.refresh()
       },
     }),

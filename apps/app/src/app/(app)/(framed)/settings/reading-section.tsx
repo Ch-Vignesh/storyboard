@@ -19,6 +19,9 @@ export function ReadingSection() {
       onSuccess: (saved) => {
         // Item 7.5 — this device's copy too, so the next page is drawn at it.
         applyReading(saved)
+        // And the reader's copy of the account's choice: kept as it was, it
+        // put the old page back on the next story opened (2026-12-05 audit).
+        queryClient.setQueryData(trpc.user.readingPreferences.queryKey(), saved)
         return queryClient.invalidateQueries({ queryKey: trpc.settings.get.queryKey() })
       },
     }),

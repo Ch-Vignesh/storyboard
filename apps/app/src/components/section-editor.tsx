@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { TRPCClientError } from '@trpc/client'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { DocFlavour } from '@/lib/doc/schema'
 import { ElementPicker } from '@/components/element-picker'
@@ -150,6 +150,7 @@ export function SectionEditor({
   const router = useRouter()
   const localKey = `${writerId}:${sectionId}`
   const [state, setState] = useState<SaveState>('idle')
+  const wide = useWide()
   const [error, setError] = useState<string | null>(null)
   // Item 8.6 — the section was removed or joined away while this was open.
   const [gone, setGone] = useState(false)
@@ -586,10 +587,14 @@ export function SectionEditor({
     }
   }, [canCommit, editor, sectionId])
 
-  if (!editor) return <p className="text-[13.5px] text-ink-faint">Loading the editor…</p>
-
+  // The page is drawn whole from the first byte, the header, the contents,
+  // the notices and `main` included; only the toolbar and the words wait for
+  // the editor, which starts in the browser (`immediatelyRender: false`). It
+  // drew nothing but "Loading the editor…" until then (2026-12-05 audit).
   const over = words > SECTION_WORDS.softMax
-  const mod = modifierKey()
+  // The platform is the browser's to say, and the toolbar that shows it only
+  // exists once the editor does.
+  const mod = editor ? modifierKey() : 'Ctrl'
   const shortcuts = {
     italic: `${mod} I`,
     bold: `${mod} B`,
@@ -676,23 +681,7 @@ export function SectionEditor({
             <span className="hidden max-w-[12rem] truncate md:inline">{place.section}</span>
           </nav>
           <div className="flex-1" />
-          <span
-            aria-live="polite"
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full text-[13px] font-semibold',
-              state === 'idle' ? null : 'px-2.5 py-1',
-              state === 'waiting' || state === 'error'
-                ? 'bg-marigold-wash text-marigold-ink'
-                : state === 'idle'
-                  ? null
-                  : 'bg-leaf-wash text-leaf-ink',
-            )}
-          >
-            {state === 'saved' || state === 'draft-saved' ? (
-              <span aria-hidden className="size-2 rounded-full bg-leaf" />
-            ) : null}
-            {describe(state, canCommit)}
-          </span>
+          {wide ? <SaveStatePill state={state} canCommit={canCommit} /> : null}
           {askHref ? (
             <LeaveLink
               href={askHref}
@@ -801,84 +790,87 @@ export function SectionEditor({
           {/* FR-4.6 — italic, bold, quote, scene break. Nothing else. This is a
               manuscript, not a document. A script also names its elements
               (FR-4.2, decision 0040). */}
-          <div
-            ref={toolbar}
-            role="toolbar"
-            aria-label="Formatting"
-            className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-[14px] border border-rule bg-card/95 px-2 py-1.5 shadow-card backdrop-blur lg:top-[72px]"
-            onBlur={(event) => {
-              // Focus leaving the toolbar for anywhere but the editor is leaving
-              // the editor: the save its own blur stood down (above) runs now.
-              const target = event.relatedTarget
-              if (within(toolbar.current, target) || within(editor.view.dom, target)) return
-              if (canCommit) void commit()
-            }}
-          >
-            {flavour === 'screenplay' ? (
-              <span className="mr-2">
-                <ElementPicker editor={editor} />
-              </span>
-            ) : null}
-            <ToolbarButton
-              label="Italic"
-              shortcut={shortcuts.italic}
-              active={editor.isActive('em')}
-              onClick={() => editor.chain().focus().toggleMark('em').run()}
+          {editor ? (
+            <div
+              ref={toolbar}
+              role="toolbar"
+              aria-label="Formatting"
+              className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-[14px] border border-rule bg-card/95 px-2 py-1.5 shadow-card backdrop-blur lg:top-[72px]"
+              onBlur={(event) => {
+                // Focus leaving the toolbar for anywhere but the editor is leaving
+                // the editor: the save its own blur stood down (above) runs now.
+                const target = event.relatedTarget
+                if (within(toolbar.current, target) || within(editor.view.dom, target)) return
+                if (canCommit) void commit()
+              }}
             >
-              <span className="font-manuscript italic">I</span>
-            </ToolbarButton>
-            <ToolbarButton
-              label="Bold"
-              shortcut={shortcuts.bold}
-              active={editor.isActive('strong')}
-              onClick={() => editor.chain().focus().toggleMark('strong').run()}
-            >
-              <span className="font-manuscript font-semibold">B</span>
-            </ToolbarButton>
-            {flavour !== 'screenplay' ? (
+              {flavour === 'screenplay' ? (
+                <span className="mr-2">
+                  <ElementPicker editor={editor} />
+                </span>
+              ) : null}
               <ToolbarButton
-                label="Quote"
-                shortcut={shortcuts.quote}
-                active={editor.isActive('blockquote')}
-                onClick={() => editor.chain().focus().toggleWrap('blockquote').run()}
+                label="Italic"
+                shortcut={shortcuts.italic}
+                active={editor.isActive('em')}
+                onClick={() => editor.chain().focus().toggleMark('em').run()}
               >
-                <span className="font-manuscript">&rdquo;</span>
+                <span className="font-manuscript italic">I</span>
               </ToolbarButton>
-            ) : null}
-            <ToolbarButton
-              label="Scene break"
-              shortcut={shortcuts.sceneBreak}
-              active={false}
-              onClick={() => editor.chain().focus().insertContent({ type: 'scene_break' }).run()}
-            >
-              <span className="tracking-widest">***</span>
-            </ToolbarButton>
-
-            {canCommit ? (
-              <>
-                <span aria-hidden className="mx-1 h-6 w-px bg-rule" />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void splitHere()}
-                  title="Everything from the cursor down becomes a new section"
-                >
-                  Split here
-                </Button>
-              </>
-            ) : null}
-
-            {canCommit ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="ml-auto"
-                onClick={() => void commit(true)}
+              <ToolbarButton
+                label="Bold"
+                shortcut={shortcuts.bold}
+                active={editor.isActive('strong')}
+                onClick={() => editor.chain().focus().toggleMark('strong').run()}
               >
-                Save now
-              </Button>
-            ) : null}
-          </div>
+                <span className="font-manuscript font-semibold">B</span>
+              </ToolbarButton>
+              {flavour !== 'screenplay' ? (
+                <ToolbarButton
+                  label="Quote"
+                  shortcut={shortcuts.quote}
+                  active={editor.isActive('blockquote')}
+                  onClick={() => editor.chain().focus().toggleWrap('blockquote').run()}
+                >
+                  <span className="font-manuscript">&rdquo;</span>
+                </ToolbarButton>
+              ) : null}
+              <ToolbarButton
+                label="Scene break"
+                shortcut={shortcuts.sceneBreak}
+                active={false}
+                onClick={() => editor.chain().focus().insertContent({ type: 'scene_break' }).run()}
+              >
+                <span className="tracking-widest">***</span>
+              </ToolbarButton>
+
+              {canCommit ? (
+                <>
+                  <span aria-hidden className="mx-1 h-6 w-px bg-rule" />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void splitHere()}
+                    title="Everything from the cursor down becomes a new section"
+                  >
+                    Split here
+                  </Button>
+                </>
+              ) : null}
+
+              <div className="ml-auto flex items-center gap-2">
+                {/* Below 1024 px the header scrolls away with the page, so the
+                  save as it stands rides here instead, where the writer is
+                  (item 8.5; the 2026-12-05 audit). */}
+                {wide ? null : <SaveStatePill state={state} canCommit={canCommit} />}
+                {canCommit ? (
+                  <Button size="sm" variant="secondary" onClick={() => void commit(true)}>
+                    Save now
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           {!canCommit ? (
             // FR-4.5, stated plainly rather than discovered.
@@ -896,7 +888,11 @@ export function SectionEditor({
               {heading}
             </h1>
             <div className="manuscript mt-6">
-              <EditorContent editor={editor} />
+              {editor ? (
+                <EditorContent editor={editor} />
+              ) : (
+                <p className="text-[13.5px] text-ink-faint">Loading the editor…</p>
+              )}
             </div>
           </div>
 
@@ -1074,6 +1070,51 @@ function ToolbarButton({
     >
       {children}
     </button>
+  )
+}
+
+/**
+ * Whether the page is at the width (Tailwind's `lg`) where the editor's header
+ * stays on screen. Taken as wide on the server, where the header's pill is
+ * drawn; a phone moves it to the toolbar once it is running.
+ */
+const WIDE = '(min-width: 64rem)'
+function subscribeToWidth(onChange: () => void): () => void {
+  const query = window.matchMedia(WIDE)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+function useWide(): boolean {
+  return useSyncExternalStore(
+    subscribeToWidth,
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  )
+}
+
+/**
+ * The save as it stands, as a pill, and what a screen reader hears of it.
+ * There is one on the page at a time, wherever the writer can see it.
+ */
+function SaveStatePill({ state, canCommit }: { state: SaveState; canCommit: boolean }) {
+  return (
+    <span
+      aria-live="polite"
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full text-[13px] font-semibold',
+        state === 'idle' ? null : 'px-2.5 py-1',
+        state === 'waiting' || state === 'error'
+          ? 'bg-marigold-wash text-marigold-ink'
+          : state === 'idle'
+            ? null
+            : 'bg-leaf-wash text-leaf-ink',
+      )}
+    >
+      {state === 'saved' || state === 'draft-saved' ? (
+        <span aria-hidden className="size-2 rounded-full bg-leaf" />
+      ) : null}
+      {describe(state, canCommit)}
+    </span>
   )
 }
 

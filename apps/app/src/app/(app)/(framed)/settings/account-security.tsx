@@ -198,6 +198,7 @@ function ChangeEmail({ hasPassword }: { hasPassword: boolean }) {
 
 function ChangePassword({ email }: { email: string }) {
   const trpc = useTRPC()
+  const queryClient = useQueryClient()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -211,6 +212,9 @@ function ChangePassword({ email }: { email: string }) {
         setCurrent('')
         setNext('')
         setConfirm('')
+        // "Changed on" above the form reads the settings: it kept the old
+        // day, or "Set when you joined", until a reload (2026-12-05 audit).
+        await queryClient.invalidateQueries(trpc.settings.get.queryFilter())
       },
     }),
   )

@@ -6,6 +6,7 @@ import { segmentClass, segmentedClass } from '@storyboard/ui/components/tabs'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Icon } from '@/components/icons'
 import Link from '@/components/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { REPORT_QUEUE_PAGE } from '@/lib/schemas/constants'
@@ -86,8 +87,13 @@ export function ReportQueue() {
   const remaining = (counts?.[state] ?? 0) - reports.length
   const more = remaining > 0 ? Math.min(REPORT_QUEUE_PAGE, remaining) : REPORT_QUEUE_PAGE
 
+  const router = useRouter()
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: trpc.admin.reports.infiniteQueryKey() })
+    // The panel's sidebar counts the reports waiting, drawn on the server by
+    // the layout: it said the same number however many were decided
+    // (2026-12-05 audit).
+    router.refresh()
   }
   const decide = useMutation(trpc.admin.decide.mutationOptions({ onSuccess: refresh }))
   // Item 2.7 (decision 0045) — hide what a report was about, or show it again.

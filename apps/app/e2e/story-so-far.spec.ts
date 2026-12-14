@@ -105,4 +105,25 @@ test('the story so far is taken from earlier sections, three at most, or written
   await expect(page.getByText(/^Nobody in the town has ever asked her about it\./u)).toBeVisible()
   await expect(page.getByText(/her own first entry\. She read it twice\.$/u)).toBeVisible()
   await expect(page.getByText(/on a wet Monday/u)).toHaveCount(0)
+
+  // The 2026-12-05 audit — arriving without a section, on the first, with
+  // nothing before it, and choosing a later one here. The choice between the
+  // two ways was made once, on arrival, so the form stayed on "Write it
+  // myself" with no sections offered.
+  await page.goto(`${path}/help/new`)
+  await page.getByRole('button', { name: /write what comes next/i }).click()
+  // Nothing comes before the first section, so there is nothing to take.
+  await expect(take).toHaveCount(0)
+  await expect(box).toHaveValue('')
+  await page.getByLabel('Which section?').selectOption({ index: 4 })
+  await expect(take).toHaveAttribute('aria-pressed', 'true')
+  await expect(tick('1\\.4')).toBeChecked()
+  await expect(box).toHaveValue(SECTIONS[3])
+
+  // Words typed over what was taken are the author's: choosing another
+  // section keeps them, as written by them, rather than replacing them.
+  await box.fill('In my own words: a letter came, and she has not opened it.')
+  await page.getByLabel('Which section?').selectOption({ index: 3 })
+  await expect(write).toHaveAttribute('aria-pressed', 'true')
+  await expect(box).toHaveValue('In my own words: a letter came, and she has not opened it.')
 })

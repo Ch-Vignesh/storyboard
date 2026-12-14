@@ -4,6 +4,7 @@ import { cn } from '@storyboard/ui/cn'
 
 import { ExampleLabel } from '@/components/example-label'
 import Link from '@/components/link'
+import { nameOf } from '@/lib/people'
 import { StoryCover } from '@/components/story-cover'
 import { STORY_TYPE_LABELS, type StoryTypeValue } from '@/lib/schemas/storyboard'
 import { lastWrittenWords } from '@/lib/time-zone'
@@ -19,7 +20,11 @@ type Storyboard = {
   lastWrittenAt: Date | null
   /** Item 7b.3 — its current edition's number, if it has been published. */
   edition: number | null
-  owner: { username: string | null; displayName: string | null }
+  owner: {
+    username: string | null
+    displayName: string | null
+    status?: 'ACTIVE' | 'SUSPENDED' | 'DELETED' | null
+  }
   genres: Array<{ id: string; name: string }>
   openRequests: number
   wordCount: number
@@ -63,8 +68,7 @@ export function StoryboardCard({
           {storyboard.title}
         </h3>
         <span className="mt-0.5 block truncate text-[13px] text-ink-faint">
-          {storyboard.owner.displayName ?? storyboard.owner.username} ·{' '}
-          {STORY_TYPE_LABELS[storyboard.type]}
+          {nameOf(storyboard.owner)} · {STORY_TYPE_LABELS[storyboard.type]}
         </span>
         {storyboard.logline ? (
           <span className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-ink-soft">

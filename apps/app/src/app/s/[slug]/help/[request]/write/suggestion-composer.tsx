@@ -277,6 +277,14 @@ export function SuggestionComposer({
     }
   }, [editor, persist])
 
+  // Sending is the save of the latest words and then the send: busy, and
+  // closed to a second press, for the whole of it. Busy covered the send
+  // alone, so a press during the save sent twice (2026-12-05 audit).
+  const [sending, setSending] = useState(false)
+  const sendingNow = useRef(false)
+  // Why a send failed, said in the question that asked for it, beside the
+  // button pressed, rather than under the note, out of sight on a long draft.
+  const [sendError, setSendError] = useState<{ message: string } | null>(null)
   const noteWords = countWords(note)
   const inBounds = words >= minWords && words <= maxWords
   // Item 6.4 — a full quota writes but does not send; the reason is under the button.
@@ -284,6 +292,7 @@ export function SuggestionComposer({
   const canSend =
     inBounds &&
     noteWords <= SUGGESTION_NOTE_MAX_WORDS &&
+    !sending &&
     !submit.isPending &&
     !edit.isPending &&
     !sent &&
@@ -312,8 +321,24 @@ export function SuggestionComposer({
     // not wait for it, so the last seconds of typing could be missing from
     // what the author read, and the word count checked was the old one
     // (phase 12 audit).
+    if (sendingNow.current) return false
+    sendingNow.current = true
+    setSending(true)
+    setSendError(null)
+    try {
+      return await saveThenSend()
+    } finally {
+      sendingNow.current = false
+      setSending(false)
+    }
+  }
+
+  async function saveThenSend(): Promise<boolean> {
     if (timer.current) clearTimeout(timer.current)
-    if (!(await persist())) return false
+    if (!(await persist())) {
+      setSendError({ message: 'Your latest words could not be saved, so nothing was sent.' })
+      return false
+    }
     try {
       if (change) {
         // Item 6.7 — the whole of it at once; the server refuses if an author
@@ -332,7 +357,9 @@ export function SuggestionComposer({
       }
       return true
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not send.')
+      const message = caught instanceof Error ? caught.message : 'Could not send.'
+      setError(message)
+      setSendError({ message })
       return false
     }
   }
@@ -346,13 +373,9 @@ export function SuggestionComposer({
     void persistRef.current().then(() => window.location.assign(backHref))
   }
 
-  if (!editor) {
-    return (
-      <main id="main" tabIndex={-1} className="px-6 py-10 outline-none">
-        <p className="text-[14px] text-ink-faint">Loading the editor…</p>
-      </main>
-    )
-  }
+  // The page is drawn whole from the first byte; only the words wait for the
+  // editor, which starts in the browser (`immediatelyRender: false`). It drew
+  // nothing but "Loading the editor…" until then (2026-12-05 audit).
 
   const kindLabel = REQUEST_KINDS.find((option) => option.value === kind)?.label ?? ''
   const savedWords =
@@ -473,7 +496,7 @@ export function SuggestionComposer({
           <Button
             variant="primary"
             disabled={!canSend}
-            busy={submit.isPending || edit.isPending}
+            busy={sending || submit.isPending || edit.isPending}
             onClick={() => {
               if (change) void send()
               else if (behind) setConfirmBehind(true)
@@ -621,14 +644,18 @@ export function SuggestionComposer({
 
             {/* FR-4.2 — a suggestion for a script is written element by
                 element, as the script is (decision 0040). */}
-            {flavour === 'screenplay' ? (
+            {flavour === 'screenplay' && editor ? (
               <div className="mt-5">
                 <ElementPicker editor={editor} />
               </div>
             ) : null}
 
             <div className="manuscript mt-6">
-              <EditorContent editor={editor} />
+              {editor ? (
+                <EditorContent editor={editor} />
+              ) : (
+                <p className="text-[14px] text-ink-faint">Loading the editor…</p>
+              )}
             </div>
 
             {/* The meter: the count, the length asked for, and how far in. */}
@@ -759,12 +786,15 @@ export function SuggestionComposer({
         title={`Send it to ${toWhom}?`}
         confirmLabel="Send it"
         cancelLabel="Keep writing"
-        busy={submit.isPending}
+        busy={sending}
+        error={sendError}
         onCancel={() => setConfirmSend(false)}
         onConfirm={() => {
+          // Open until it went: a refusal is said here, where it was asked.
           void send().then((went) => {
+            if (!went) return
             setConfirmSend(false)
-            if (went) setSentOpen(true)
+            setSentOpen(true)
           })
         }}
       >
@@ -787,13 +817,14 @@ export function SuggestionComposer({
         open={confirmBehind}
         title="Send it against the new text?"
         confirmLabel="Send it anyway"
-        busy={submit.isPending}
-        error={submit.error}
+        busy={sending}
+        error={sendError}
         onCancel={() => setConfirmBehind(false)}
         onConfirm={() => {
           void send().then((went) => {
+            if (!went) return
             setConfirmBehind(false)
-            if (went) setSentOpen(true)
+            setSentOpen(true)
           })
         }}
       >

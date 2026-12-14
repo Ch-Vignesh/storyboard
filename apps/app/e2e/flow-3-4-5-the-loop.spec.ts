@@ -368,6 +368,20 @@ test('flow 5 — a second suggestion goes stale, is rebased, and is accepted too
   await expect(authorPage.getByRole('link', { name: helper.username })).toBeVisible()
   await expect(authorPage.getByRole('link', { name: secondHelper.username })).toBeVisible()
 
+  // Decision 0013 — the first helper takes their name off their credit, and it
+  // leaves their contributions at once. The list kept it, name and all, until
+  // the page was loaded again (2026-12-05 audit).
+  const helperContext = await browser.newContext()
+  const helperPage = await helperContext.newPage()
+  await signIn(helperPage, helper.email, PASSWORD)
+  await helperPage.goto(`/@${helper.username}/contributions`)
+  const credited = helperPage.getByRole('main').getByRole('link', { name: 'The logbook' })
+  await expect(credited).toHaveCount(1)
+  await helperPage.getByRole('button', { name: 'Erase my name from this' }).click()
+  await helperPage.getByRole('button', { name: 'Erase my name', exact: true }).click()
+  await expect(credited).toHaveCount(0)
+  await helperContext.close()
+
   await secondContext.close()
   await authorContext.close()
 })

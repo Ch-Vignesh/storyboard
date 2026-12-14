@@ -105,6 +105,10 @@ test('a password is changed from settings, and this device stays signed in', asy
   await page.getByLabel('Type it again').fill(changed)
   await page.getByRole('button', { name: 'Save the new password' }).click()
   await expect(page.getByText(/^Changed\./)).toBeVisible()
+  // The row says so as well, without a reload: it kept "Set when you joined"
+  // until the page was loaded again (2026-12-05 audit).
+  await expect(page.getByText(/^Changed on /u)).toBeVisible()
+  await expect(page.getByText('Set when you joined')).toHaveCount(0)
 
   // Still signed in here.
   await page.goto('/settings')
@@ -150,6 +154,31 @@ test('signing out on every device ends the other sessions too', async ({ page, b
   await phone.goto('/settings')
   await expect(phone).toHaveURL(/\/signin/u)
   await elsewhere.close()
+})
+
+/**
+ * Phase 16, item C.16 — settings' own Sign out asks first. The 2026-12-05
+ * audit: a sign-out that failed left the question busy for ever, with no way
+ * out of it but a reload.
+ */
+test('a sign-out from settings that fails says so, and the next try signs out', async ({
+  page,
+}) => {
+  await signUpAndOnboard(page)
+  await page.goto('/settings')
+  await page.waitForLoadState('networkidle')
+
+  const signingOut = (url: URL) => url.pathname.endsWith('/api/auth/signout')
+  await page.route(signingOut, (route) => route.abort())
+  await page.getByRole('main').getByRole('button', { name: 'Sign out', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sign out?' })
+  await dialog.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('did not go through')
+  await expect(dialog.getByRole('button', { name: 'Stay signed in' })).toBeEnabled()
+
+  await page.unroute(signingOut)
+  await dialog.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(page).toHaveURL(/\/signin/u)
 })
 
 /**

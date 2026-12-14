@@ -40,7 +40,12 @@ export default async function NotFound() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="mx-auto w-full max-w-2xl px-6 pt-6">
-        <Link href="/" className="inline-flex min-h-11 items-center no-underline">
+        {/* A guest's home is Browse, as the guest bar's mark says: `/` sends
+            them to sign in (2026-12-05 audit). */}
+        <Link
+          href={signedIn ? '/' : '/browse'}
+          className="inline-flex min-h-11 items-center no-underline"
+        >
           <Wordmark />
         </Link>
       </header>

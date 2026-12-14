@@ -5,6 +5,7 @@ import { Input } from '@storyboard/ui/components/input'
 import { Label } from '@storyboard/ui/components/label'
 import { Textarea } from '@storyboard/ui/components/textarea'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { PROFILE_CHARS } from '@/lib/schemas/constants'
@@ -21,9 +22,15 @@ export function ProfileSection() {
   const [displayName, setDisplayName] = useState(settings.user.displayName ?? '')
   const [bio, setBio] = useState(settings.user.bio ?? '')
 
+  const router = useRouter()
   const updateProfile = useMutation(
     trpc.settings.updateProfile.mutationOptions({
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: trpc.settings.get.queryKey() }),
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({ queryKey: trpc.settings.get.queryKey() })
+        // The frame names its member, drawn on the server: without this the
+        // sidebar kept the old name until a reload (2026-12-05 audit).
+        router.refresh()
+      },
     }),
   )
 

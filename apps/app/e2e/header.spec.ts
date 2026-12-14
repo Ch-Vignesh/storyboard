@@ -33,6 +33,13 @@ test('a guest gets the top bar, a member the sidebar, on every page that is not 
     '/browse',
   )
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' })).toBeVisible()
+  // A page that is not there: its mark leads a guest to Browse as well, not
+  // to `/`, which asks them to sign in (2026-12-05 audit).
+  await page.goto('/no-such-page-here')
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Draftboard' })).toHaveAttribute(
+    'href',
+    '/browse',
+  )
 
   // A member, on a story's tools, their profile and the public pages.
   const { username } = await signUpAndOnboard(page)
@@ -79,9 +86,17 @@ test('a guest gets the top bar, a member the sidebar, on every page that is not 
     'page',
   )
   // Their name leads to their profile.
-  await expect(
-    sidebar(page).getByRole('link', { name: new RegExp(`@${username}`, 'u') }),
-  ).toHaveAttribute('href', `/@${username}`)
+  const profile = sidebar(page).getByRole('link', { name: new RegExp(`@${username}`, 'u') })
+  await expect(profile).toHaveAttribute('href', `/@${username}`)
+  await expect(profile).not.toHaveAttribute('aria-current', 'page')
+  // And is marked there, at the address it gives, though the server serves
+  // the page from /u/{username} (suspected in the 2026-12-05 audit; it holds).
+  await page.goto(`/@${username}`)
+  await expect(profile).toHaveAttribute('aria-current', 'page')
+  await expect(sidebar(page).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 
   // Starting a story is a focused task: no sidebar, and the way back to Home.
   await page.goto('/new')
@@ -107,6 +122,28 @@ test('a guest gets the top bar, a member the sidebar, on every page that is not 
   await expect(account).toHaveAttribute('aria-expanded', 'false')
   await expect(account).toBeFocused()
   await expect(header.getByRole('button', { name: 'Sign out' })).toBeHidden()
+})
+
+/**
+ * The 2026-12-05 audit — the sidebar names its member as settings were just
+ * told to. It is drawn on the server with the page's frame, and kept the old
+ * name after Save, on this page and the next, until a reload.
+ */
+test('a new name to show is the sidebar’s at once', async ({ page }) => {
+  const { username } = await signUpAndOnboard(page)
+  await page.goto('/settings')
+  await page.waitForLoadState('networkidle')
+  const profile = page.locator('section#profile')
+  await profile.getByLabel('Name to show').fill('Marguerite Okafor')
+  await profile.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(profile.locator('form').getByRole('status')).toHaveText('Saved.')
+
+  const own = sidebar(page).getByRole('link', { name: new RegExp(`@${username}`, 'u') })
+  await expect(own).toContainText('Marguerite Okafor')
+  // And on the next page, reached in the page rather than loaded afresh.
+  await sidebar(page).getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL(/\/$/u)
+  await expect(own).toContainText('Marguerite Okafor')
 })
 
 /**
@@ -167,6 +204,27 @@ test('at phone width the frame folds into a menu that opens, closes on Escape an
     'false',
   )
 
+  // Leaving by anything else closes it as well: the bell beside it, and Back.
+  // Both left it open over the next page (2026-12-05 audit).
+  await memberMenu.click()
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'true')
+  // The bar's bell, which comes before the open menu's own Notifications.
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: /^Notifications/u })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/notifications$/u)
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'false')
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'Your suggestions' }),
+  ).toBeHidden()
+  await memberMenu.click()
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'true')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/suggestions$/u)
+  await expect(memberMenu).toHaveAttribute('aria-expanded', 'false')
+
   // A tablet and a small laptop: the bar, then the sidebar, and nothing sideways.
   for (const width of [834, 1024, 1279]) {
     await page.setViewportSize({ width, height: 900 })
@@ -175,6 +233,17 @@ test('at phone width the frame folds into a menu that opens, closes on Escape an
   }
   await expect(sidebar(page).getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(page.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeHidden()
+
+  // Sign out, from the phone's menu, signs out. The menu closed on the press
+  // and took the form with it before it could send, so nothing happened at
+  // all (2026-12-05 audit, the one high finding).
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await memberMenu.click()
+  await page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(page).toHaveURL(/\/signin/u)
+  await page.goto('/settings')
+  await expect(page).toHaveURL(/\/signin/u)
 })
 
 /**

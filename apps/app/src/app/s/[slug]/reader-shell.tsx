@@ -717,7 +717,13 @@ export function ReaderShell({
                               >
                                 History
                               </Link>
-                              {!finished && permissions.canOpenRequest && cards.length === 0 ? (
+                              {/* Help is asked of the main draft's sections: on an
+                                  alternate this led to a form that refused once
+                                  filled in (2026-12-05 audit). */}
+                              {!finished &&
+                              version.isMain &&
+                              permissions.canOpenRequest &&
+                              cards.length === 0 ? (
                                 <>
                                   <span aria-hidden className="text-(--page-faint)">
                                     ·

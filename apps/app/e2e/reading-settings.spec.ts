@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { signUpAndOnboard } from './helpers'
+
 /**
  * Phase 14, item 7.5 (NFR-5) — reading settings apply at once, for everyone,
  * everywhere: a guest has the controls, the next page arrives already set
@@ -82,4 +84,44 @@ test('a guest turns the page to night, and the next page arrives on it', async (
   await page.getByRole('button', { name: 'Paper', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-reading-theme', 'paper')
   await expect.poll(ground).toBe(paper)
+})
+
+/**
+ * The 2026-12-05 audit — a member's choice holds when they turn the chapter.
+ * The next chapter's controls read the account's copy as it was when the
+ * story opened, put the old page back over the new one, and wrote that into
+ * the cookie, so the choice was lost on every page after.
+ */
+test('a member turns the page to night, and the next chapter stays on it', async ({ page }) => {
+  await signUpAndOnboard(page)
+  // A seeded story of more than one chapter.
+  const story = '/s/the-yellow-wallpaper-seedyellow1'
+  await page.goto(`${story}/c/1`)
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-reading-theme', 'paper')
+
+  await page.getByRole('button', { name: 'Reading' }).click()
+  // Saved to the account before turning the page, as a reader would wait.
+  const saved = page.waitForResponse(
+    (response) => response.url().includes('user.setReadingPreferences') && response.ok(),
+  )
+  await page.getByRole('button', { name: 'Night', exact: true }).click()
+  await expect(html).toHaveAttribute('data-reading-theme', 'night')
+  await saved
+  await page.keyboard.press('Escape')
+
+  // Turned in the page, not loaded afresh: the reader's own Contents.
+  await page
+    .getByRole('navigation', { name: 'Contents' })
+    .getByRole('link', { name: /^2\./u })
+    .click()
+  await expect(page).toHaveURL(new RegExp(`${story}/c/2$`, 'u'))
+  await expect(page.locator('.manuscript').first()).toBeVisible()
+  // Long enough for the account's copy to have been read and applied.
+  await page.waitForTimeout(1_500)
+  await expect(html).toHaveAttribute('data-reading-theme', 'night')
+
+  // And the page after that arrives on it, from the server.
+  await page.reload()
+  await expect(html).toHaveAttribute('data-reading-theme', 'night')
 })

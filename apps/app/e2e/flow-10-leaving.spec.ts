@@ -42,8 +42,14 @@ test('a writer deletes their account, and can stop it before it happens', async 
   await confirm.click()
 
   // ── Frozen, not gone ────────────────────────────────────────────────────
-  await expect(page.getByText(/this account is being deleted/i)).toBeVisible()
+  // The settings card's own heading: the banner, now up at once, says it too.
+  await expect(page.getByRole('heading', { name: 'This account is being deleted' })).toBeVisible()
   await expect(page.getByText(/it will be erased on/i)).toBeVisible()
+  // The banner every page carries comes up on this one too, at once: it is
+  // drawn with the page's frame, and stayed away until a reload (2026-12-05
+  // audit).
+  const banner = page.getByRole('region', { name: /account deletion/i })
+  await expect(banner).toContainText(/being deleted/i)
 
   // Phase 14, item 1.5 — never silent. The address is told at once, and every
   // signed-in page says so until the account is kept.
@@ -60,7 +66,6 @@ test('a writer deletes their account, and can stop it before it happens', async 
       { timeout: 15_000 },
     )
     .toBe(true)
-  const banner = page.getByRole('region', { name: /account deletion/i })
   await page.goto('/')
   await expect(banner).toContainText(/being deleted/i)
 

@@ -15,6 +15,7 @@ import { Icon } from '@/components/icons'
 export function SignOutAsked() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<{ message: string } | null>(null)
 
   return (
     <>
@@ -28,10 +29,18 @@ export function SignOutAsked() {
         confirmLabel="Sign out"
         cancelLabel="Stay signed in"
         busy={busy}
+        error={error}
         onCancel={() => setOpen(false)}
         onConfirm={() => {
           setBusy(true)
-          void signOut({ redirectTo: '/signin' })
+          setError(null)
+          // A sign-out that fails (no connection, say) gives the buttons
+          // back and says so: busy for ever left the dialog with no way out
+          // but a reload (2026-12-05 audit).
+          signOut({ redirectTo: '/signin' }).catch(() => {
+            setBusy(false)
+            setError({ message: 'That did not go through. Check your connection and try again.' })
+          })
         }}
       >
         <p>Nothing you have saved goes anywhere. You sign in again to write or to help.</p>

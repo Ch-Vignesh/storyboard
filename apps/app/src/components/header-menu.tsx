@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
+
+import { useOpenOnThisPage } from './use-open-on-this-page'
 
 type Breakpoint = 'sm' | 'md' | 'lg' | 'xl'
 
@@ -56,7 +58,9 @@ export function HeaderMenu({
   wide?: 'row' | 'hidden'
   buttonClassName?: string
 }) {
-  const [open, setOpen] = useState(false)
+  // Closed by a new address too, however it was reached: the guest bar's
+  // mark sits outside the panel (2026-12-05 audit).
+  const [open, setOpen] = useOpenOnThisPage()
   const button = useRef<HTMLButtonElement>(null)
   const panelId = useId()
 
@@ -69,7 +73,7 @@ export function HeaderMenu({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, setOpen])
 
   const wideClass = wide === 'row' ? WIDE_ROW[from] : WIDE_HIDDEN[from]
   const openClass =
